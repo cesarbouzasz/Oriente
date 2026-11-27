@@ -376,23 +376,37 @@ class _FunctionalModulePageState extends State<_FunctionalModulePage> {
   Widget build(BuildContext context) {
     final students = _repo.students();
     final documents = _studentId == null ? <Map<String, Object?>>[] : _repo.documentVersions(_studentId!);
-    return Scaffold(appBar: AppBar(title: Text(widget.title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: ListView(padding: const EdgeInsets.all(24), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(widget.icon, size: 38, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 12), Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)))]),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(value: _studentId, decoration: const InputDecoration(labelText: 'Ficha de alumno asociada'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(), onChanged: (value) => setState(() => _studentId = value)),
-        const SizedBox(height: 12),
-        TextField(controller: _title, decoration: InputDecoration(labelText: widget.title.startsWith('Pruebas') ? 'Prueba o instrumento' : 'Título del documento')),
-        if (widget.title.startsWith('Pruebas')) DropdownButtonFormField<String>(value: _area, decoration: const InputDecoration(labelText: 'Área de valoración'), items: const [DropdownMenuItem(value: 'Lectura y escritura', child: Text('Lectura y escritura')), DropdownMenuItem(value: 'Matemáticas', child: Text('Matemáticas')), DropdownMenuItem(value: 'Atención y funciones ejecutivas', child: Text('Atención y funciones ejecutivas')), DropdownMenuItem(value: 'Lenguaje y comunicación', child: Text('Lenguaje y comunicación')), DropdownMenuItem(value: 'Socioemocional', child: Text('Socioemocional'))], onChanged: (value) { if (value != null) setState(() => _area = value); }),
-        if (widget.title.startsWith('Pruebas')) TextField(controller: _mainField, decoration: const InputDecoration(labelText: 'Puntuación directa / resultado principal')),
-        TextField(controller: _notes, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'Observaciones y texto del orientador', alignLabelWithHint: true)),
-        const SizedBox(height: 14),
-        FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar registro vinculado')),
-        if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700))),
-      ]))),
-      if (_studentId != null && !widget.title.startsWith('Pruebas')) ...[const SizedBox(height: 16), Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Documentos vinculados', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 8), if (documents.isEmpty) const Text('Todavía no hay documentos para esta ficha.'), ...documents.map((doc) => ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['status']} · versión ${doc['version']}'), onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(doc['title'] as String), content: Text('Documento vinculado a la ficha. Estado: ${doc['status']}.\nRuta: ${doc['file_path'] ?? 'pendiente de exportación'}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))])))])))],
-    ]));
+    final isTest = widget.title.startsWith('Pruebas');
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))),
+      body: ListView(padding: const EdgeInsets.all(24), children: [
+        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(widget.icon, size: 38, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 12), Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)))]),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(value: _studentId, decoration: const InputDecoration(labelText: 'Ficha de alumno asociada'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(), onChanged: (value) => setState(() => _studentId = value)),
+          const SizedBox(height: 12),
+          TextField(controller: _title, decoration: InputDecoration(labelText: isTest ? 'Prueba o instrumento' : 'Título del documento')),
+          if (isTest) DropdownButtonFormField<String>(value: _area, decoration: const InputDecoration(labelText: 'Área de valoración'), items: const [DropdownMenuItem(value: 'Lectura y escritura', child: Text('Lectura y escritura')), DropdownMenuItem(value: 'Matemáticas', child: Text('Matemáticas')), DropdownMenuItem(value: 'Atención y funciones ejecutivas', child: Text('Atención y funciones ejecutivas')), DropdownMenuItem(value: 'Lenguaje y comunicación', child: Text('Lenguaje y comunicación')), DropdownMenuItem(value: 'Socioemocional', child: Text('Socioemocional'))], onChanged: (value) { if (value != null) setState(() => _area = value); }),
+          if (isTest) TextField(controller: _mainField, decoration: const InputDecoration(labelText: 'Puntuación directa / resultado principal')),
+          TextField(controller: _notes, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'Observaciones y texto del orientador', alignLabelWithHint: true)),
+          const SizedBox(height: 14),
+          FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar registro vinculado')),
+          if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700))),
+        ]))),
+        if (_studentId != null && !isTest) ...[
+          const SizedBox(height: 16),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Documentos vinculados', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (documents.isEmpty) const Text('Todavía no hay documentos para esta ficha.'),
+            ...documents.map((doc) => ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['status']} · versión ${doc['version']}'), onTap: () => _showDocument(doc))),
+          ]))),
+        ],
+      ]),
+    );
   }
+
+  Future<void> _showDocument(Map<String, Object?> doc) => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(doc['title'] as String), content: Text('Documento vinculado a la ficha. Estado: ${doc['status']}.\nRuta: ${doc['file_path'] ?? 'pendiente de exportación'}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
 }
 
 class _CentersPage extends StatelessWidget {

@@ -96,7 +96,16 @@ class _RecordsPageState extends State<RecordsPage> {
 
   Widget _studentTile(Student item) {
     final docs = _repo.documentVersions(item.id);
-    return Card(child: ExpansionTile leading: _photoAvatar(item.photoPath, Icons.person), title: Text(item.name), subtitle: Text('${item.course}\n${item.notes}', maxLines: 4, overflow: TextOverflow.ellipsis), children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text('Informes y documentos vinculados', style: Theme.of(context).textTheme.titleMedium))), if (docs.isEmpty) const ListTile(dense: true, title: Text('No hay informes vinculados todavía.')), ...docs.map((doc) => ListTile(dense: true, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['document_type']} · ${doc['status']} · v${doc['version']}'), onTap: () => _showDocument(doc))) ]);
+    return Card(child: ExpansionTile(
+      leading: _photoAvatar(item.photoPath, Icons.person),
+      title: Text(item.name),
+      subtitle: Text('${item.course}\n${item.notes}', maxLines: 4, overflow: TextOverflow.ellipsis),
+      children: [
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text('Informes y documentos vinculados', style: Theme.of(context).textTheme.titleMedium))),
+        if (docs.isEmpty) const ListTile(dense: true, title: Text('No hay informes vinculados todavía.')),
+        ...docs.map((doc) => ListTile(dense: true, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['document_type']} · ${doc['status']} · v${doc['version']}'), onTap: () => _showDocument(doc))),
+      ],
+    ));
   }
 
   @override
