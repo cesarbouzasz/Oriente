@@ -1,12 +1,13 @@
 class EducationCenter {
-  const EducationCenter({required this.id, required this.name, this.address = ''});
+  const EducationCenter({required this.id, required this.name, this.address = '', this.photoPath = ''});
   final String id;
   final String name;
   final String address;
+  final String photoPath;
 }
 
 class Student {
-  const Student({required this.id, required this.name, required this.groupId, this.birthDate = '', this.course = '', this.notes = '', this.attentionLevel = 0});
+  const Student({required this.id, required this.name, required this.groupId, this.birthDate = '', this.course = '', this.notes = '', this.attentionLevel = 0, this.photoPath = ''});
   final String id;
   final String name;
   final String groupId;
@@ -14,6 +15,7 @@ class Student {
   final String course;
   final String notes;
   final int attentionLevel;
+  final String photoPath;
 }
 
 class Professional {
@@ -117,11 +119,14 @@ class OrientationGroup {
 }
 
 class AppPreferences {
-  const AppPreferences({this.navigation = 'grid', this.calendar = 'week', this.notes = 'paper', this.seedColor = 0xff087e8b, this.fontScale = 1, this.community = 'Andalucía', this.language = 'spanish', this.lockEnabled = true, this.lockMinutes = 10, this.lockOnBackground = true});
+  const AppPreferences({this.navigation = 'grid', this.calendar = 'week', this.notes = 'paper', this.seedColor = 0xff087e8b, this.backgroundColor = 0xfff7fbff, this.textColor = 0xff123047, this.fontFamily = 'System', this.fontScale = 1, this.community = 'Andalucía', this.language = 'spanish', this.lockEnabled = true, this.lockMinutes = 10, this.lockOnBackground = true});
   final String navigation;
   final String calendar;
   final String notes;
   final int seedColor;
+  final int backgroundColor;
+  final int textColor;
+  final String fontFamily;
   final double fontScale;
   final String community;
   final String language;
@@ -129,7 +134,7 @@ class AppPreferences {
   final int lockMinutes;
   final bool lockOnBackground;
 
-  AppPreferences copyWith({String? navigation, String? calendar, String? notes, int? seedColor, double? fontScale, String? community, String? language, bool? lockEnabled, int? lockMinutes, bool? lockOnBackground}) => AppPreferences(navigation: navigation ?? this.navigation, calendar: calendar ?? this.calendar, notes: notes ?? this.notes, seedColor: seedColor ?? this.seedColor, fontScale: fontScale ?? this.fontScale, community: community ?? this.community, language: language ?? this.language, lockEnabled: lockEnabled ?? this.lockEnabled, lockMinutes: lockMinutes ?? this.lockMinutes, lockOnBackground: lockOnBackground ?? this.lockOnBackground);
+  AppPreferences copyWith({String? navigation, String? calendar, String? notes, int? seedColor, int? backgroundColor, int? textColor, String? fontFamily, double? fontScale, String? community, String? language, bool? lockEnabled, int? lockMinutes, bool? lockOnBackground}) => AppPreferences(navigation: navigation ?? this.navigation, calendar: calendar ?? this.calendar, notes: notes ?? this.notes, seedColor: seedColor ?? this.seedColor, backgroundColor: backgroundColor ?? this.backgroundColor, textColor: textColor ?? this.textColor, fontFamily: fontFamily ?? this.fontFamily, fontScale: fontScale ?? this.fontScale, community: community ?? this.community, language: language ?? this.language, lockEnabled: lockEnabled ?? this.lockEnabled, lockMinutes: lockMinutes ?? this.lockMinutes, lockOnBackground: lockOnBackground ?? this.lockOnBackground);
 }
 
 class OfficialTemplateRecord {

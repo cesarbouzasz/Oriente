@@ -86,22 +86,69 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final pages = [
       _OverviewPage(database: widget.database, initialCalendar: _preferences.calendar, notesStyle: _preferences.notes, onOpenCenters: () => setState(() => _selected = 3)),
-      _SectionPage(title: 'Evaluación y Diagnóstico', icon: Icons.fact_check, items: const ['Pruebas psicopedagógicas', 'Informes', 'Dictámenes'], footer: FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ServiceTypesPage(database: widget.database))), icon: const Icon(Icons.tune), label: const Text('Configurar tipos de sesión'))),
-      const _SectionPage(title: 'Coordinación', icon: Icons.groups, items: ['Tutorías', 'Familias', 'Servicios externos']),
-      _CentersPage(database: widget.database),
-      SettingsPage(database: widget.database, databasePath: widget.databasePath, initialPreferences: _preferences, onSaved: _applyPreferences),
+      _SectionPage(title: 'Evaluación y Diagnóstico', icon: Icons.fact_check, items: const ['Pruebas psicopedagógicas', 'Informes', 'Dictámenes'], onItem: (item) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: item, icon: Icons.fact_check, database: widget.database))), footer: FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ServiceTypesPage(database: widget.database))), icon: const Icon(Icons.tune), label: const Text('Configurar tipos de sesión'))),
+      _SectionPage(title: 'Coordinación', icon: Icons.groups, items: const ['Tutorías', 'Familias', 'Servicios externos'], onItem: (item) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: item, icon: Icons.groups, database: widget.database)))),
+      RecordsPage(database: widget.database),
+      SettingsPage(database: widget.database, databasePath: widget.databasePath, initialPreferences: _preferences, onSaved: _applyPreferences, onExit: () => setState(() => _selected = 0)),
     ];
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth >= 900;
       final content = AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: KeyedSubtree(key: ValueKey(_selected), child: pages[_selected]));
       final strings = AppStrings(_language);
-      return Listener(onPointerDown: (_) => _resetLockTimer(), child: Scaffold(
-        appBar: AppBar(title: Text(strings.get('app')), actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search), tooltip: strings.get('search'))]),
+      final baseTheme = Theme.of(context);
+      final fontFamily = _preferences.fontFamily == 'System' ? null : _preferences.fontFamily.toLowerCase();
+      final themed = baseTheme.copyWith(
+        scaffoldBackgroundColor: Color(_preferences.backgroundColor),
+        textTheme: baseTheme.textTheme.apply(fontFamily: fontFamily, bodyColor: Color(_preferences.textColor), displayColor: Color(_preferences.textColor), fontSizeFactor: _preferences.fontScale),
+        inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(floatingLabelStyle: TextStyle(color: Color(_preferences.textColor))),
+      );
+      return Listener(onPointerDown: (_) => _resetLockTimer(), child: Theme(data: themed, child: Scaffold(
+        appBar: AppBar(
+          title: Text(strings.get('app')),
+          actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search), tooltip: strings.get('search'))],
+          bottom: PreferredSize(preferredSize: const Size.fromHeight(42), child: _topMenuBar()),
+        ),
         drawer: _preferences.navigation == 'drawer' ? Drawer(child: SafeArea(child: ListView(children: [const DrawerHeader(child: Text('Navegación')), ..._drawerItems()]))) : null,
         body: _preferences.navigation == 'grid' ? _gridShell(content, desktop) : desktop ? Row(children: [NavigationRail(selectedIndex: _selected, onDestinationSelected: (v) => setState(() => _selected = v), labelType: NavigationRailLabelType.all, destinations: _destinations()), Expanded(child: content)]) : content,
         bottomNavigationBar: _preferences.navigation == 'tabs' && !desktop ? NavigationBar(selectedIndex: _selected, onDestinationSelected: (v) => setState(() => _selected = v), destinations: _destinations().map((d) => NavigationDestination(icon: d.icon, selectedIcon: d.selectedIcon, label: (d.label as Text).data ?? '')).toList()) : null,
-      ));
+      )));
     });
+  }
+
+  Widget _topMenuBar() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: MenuBar(
+        style: MenuStyle(backgroundColor: const WidgetStatePropertyAll(Color(0xffeef8ff)), padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8))),
+        children: [
+          SubmenuButton(menuChildren: [
+            MenuItemButton(onPressed: () => setState(() => _selected = 0), child: const Text('Panel de atención')),
+            MenuItemButton(onPressed: () => setState(() => _selected = 3), child: const Text('Centros y fichas')),
+          ], child: const Text('Archivo')),
+          SubmenuButton(menuChildren: [
+            MenuItemButton(onPressed: () => setState(() => _selected = 1), child: const Text('Vista general')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: 'Pruebas psicopedagógicas', icon: Icons.fact_check, database: widget.database))), child: const Text('Pruebas psicopedagógicas')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: 'Informes', icon: Icons.description, database: widget.database))), child: const Text('Informes')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: 'Dictámenes', icon: Icons.gavel, database: widget.database))), child: const Text('Dictámenes')),
+          ], child: const Text('Evaluación')),
+          SubmenuButton(menuChildren: [
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: 'Tutorías', icon: Icons.school, database: widget.database))), child: const Text('Tutorías')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: 'Familias', icon: Icons.family_restroom, database: widget.database))), child: const Text('Familias')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FunctionalModulePage(title: 'Servicios externos', icon: Icons.business, database: widget.database))), child: const Text('Servicios externos')),
+          ], child: const Text('Coordinación')),
+          SubmenuButton(menuChildren: [
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: widget.database))), child: const Text('Centros y fichas')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: widget.database))), child: const Text('Alumnos')),
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: widget.database))), child: const Text('Profesionales')),
+          ], child: const Text('Personas')),
+          SubmenuButton(menuChildren: [
+            MenuItemButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ServiceTypesPage(database: widget.database))), child: const Text('Tipos de sesión')),
+            MenuItemButton(onPressed: () => setState(() => _selected = 4), child: const Text('Diseño y seguridad')),
+          ], child: const Text('Configuración')),
+          MenuItemButton(onPressed: () => _lock(), child: const Text('Bloquear sesión')),
+        ],
+      ),
+    );
   }
 
   Widget _gridShell(Widget content, bool desktop) {
@@ -234,13 +281,14 @@ class _OverviewPageState extends State<_OverviewPage> {
     final agenda = _buildAgenda();
     final notes = _NotesPanel(repository: _repository, style: widget.notesStyle, onChanged: _reload);
     return ListView(padding: const EdgeInsets.all(24), children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes, if (!wide) const SizedBox(height: 20), agenda]);
+      agenda,
+      const SizedBox(height: 16),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes]);
   });
 
   Widget _buildAgenda() {
-    if (_mode == AgendaMode.day) return _DailyAgenda(date: _selectedDay, events: _eventsForDay(_selectedDay), onAdd: _newAppointment);
     final format = _mode == AgendaMode.month ? CalendarFormat.month : CalendarFormat.week;
-    return RepaintBoundary(child: Card(child: Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 18), child: Column(children: [Row(children: [Text('Agenda de citas', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)), const Spacer(), SegmentedButton<AgendaMode>(segments: const [ButtonSegment(value: AgendaMode.day, label: Text('Día')), ButtonSegment(value: AgendaMode.week, label: Text('Semana')), ButtonSegment(value: AgendaMode.month, label: Text('Mes'))], selected: {_mode}, onSelectionChanged: (value) => setState(() => _mode = value.first)), IconButton(onPressed: _newAppointment, icon: const Icon(Icons.add_circle_outline), tooltip: 'Nueva cita')]), TableCalendar<OrientationAppointment>(firstDay: DateTime.utc(2020), lastDay: DateTime.utc(2035), focusedDay: _focusedDay, selectedDayPredicate: (day) => isSameDay(day, _selectedDay), calendarFormat: format, availableCalendarFormats: {format: format == CalendarFormat.month ? 'Mes' : 'Semana'}, eventLoader: _eventsForDay, onDaySelected: (selected, focused) => setState(() { _selectedDay = selected; _focusedDay = focused; }), onPageChanged: (focused) { _focusedDay = focused; _reload(); }), if (_eventsForDay(_selectedDay).isNotEmpty) _DailyAgenda(date: _selectedDay, events: _eventsForDay(_selectedDay), onAdd: _newAppointment)]))));
+    return RepaintBoundary(child: Card(child: Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 18), child: Column(children: [Row(children: [Text('Agenda de citas', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)), const Spacer(), SegmentedButton<AgendaMode>(segments: const [ButtonSegment(value: AgendaMode.day, label: Text('Día')), ButtonSegment(value: AgendaMode.week, label: Text('Semana')), ButtonSegment(value: AgendaMode.month, label: Text('Mes'))], selected: {_mode}, onSelectionChanged: (value) => setState(() => _mode = value.first)), IconButton(onPressed: _newAppointment, icon: const Icon(Icons.add_circle_outline), tooltip: 'Nueva cita')]), if (_mode == AgendaMode.day) _DailyAgenda(date: _selectedDay, events: _eventsForDay(_selectedDay), onAdd: _newAppointment) else ...[TableCalendar<OrientationAppointment>(firstDay: DateTime.utc(2020), lastDay: DateTime.utc(2035), focusedDay: _focusedDay, selectedDayPredicate: (day) => isSameDay(day, _selectedDay), calendarFormat: format, availableCalendarFormats: {CalendarFormat.month: 'Mes', CalendarFormat.week: 'Semana'}, eventLoader: _eventsForDay, onDaySelected: (selected, focused) => setState(() { _selectedDay = selected; _focusedDay = focused; }), onPageChanged: (focused) { _focusedDay = focused; _reload(); }), if (_eventsForDay(_selectedDay).isNotEmpty) _DailyAgenda(date: _selectedDay, events: _eventsForDay(_selectedDay), onAdd: _newAppointment)]]))));
   }
 }
 
@@ -286,11 +334,19 @@ class _ActionCard extends StatelessWidget {
 }
 
 class _SectionPage extends StatelessWidget {
-  const _SectionPage({required this.title, required this.icon, required this.items, this.footer});
+  const _SectionPage({required this.title, required this.icon, required this.items, this.footer, this.onItem});
   final String title; final IconData icon; final List<String> items;
   final Widget? footer;
+  final ValueChanged<String>? onItem;
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Icon(icon, size: 48), Text(title, style: Theme.of(context).textTheme.headlineMedium), const SizedBox(height: 16), ...items.map((item) => Card(child: ListTile(leading: Icon(icon), title: Text(item), trailing: const Icon(Icons.chevron_right), onTap: () {}))), if (footer != null) ...[const SizedBox(height: 16), footer!] ]);
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Row(children: [IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)), Icon(icon, size: 40), const SizedBox(width: 12), Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineMedium))]), const SizedBox(height: 16), ...items.map((item) => Card(child: ListTile(leading: Icon(icon), title: Text(item), trailing: const Icon(Icons.chevron_right), onTap: () => onItem?.call(item)))), if (footer != null) ...[const SizedBox(height: 16), footer!] ]);
+}
+
+class _FunctionalModulePage extends StatelessWidget {
+  const _FunctionalModulePage({required this.title, required this.icon, required this.database});
+  final String title; final IconData icon; final EncryptedDatabase database;
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: Center(child: Card(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 16), Text(title, style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 8), const Text('Este módulo está preparado para completar la ficha y guardar el seguimiento en la base SQLCipher.'), const SizedBox(height: 20), FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.add), label: const Text('Crear registro'))]))));
 }
 
 class _CentersPage extends StatelessWidget {

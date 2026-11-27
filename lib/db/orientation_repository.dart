@@ -11,18 +11,34 @@ class OrientationRepository {
   final _uuid = const Uuid();
   Database get _db => _encrypted.database;
 
-  List<Student> students({String query = ''}) {
-    final rows = _db.select('SELECT id, name, group_id, birth_date, course, notes, attention_level FROM students WHERE name LIKE ? COLLATE NOCASE ORDER BY name LIMIT 200', ['%$query%']);
-    return rows.map((r) => Student(id: r['id'] as String, name: r['name'] as String, groupId: r['group_id'] as String, birthDate: r['birth_date'] as String? ?? '', course: r['course'] as String? ?? '', notes: r['notes'] as String? ?? '', attentionLevel: (r['attention_level'] as int?) ?? 0)).toList();
-  }
+  List<Map<String, Object?>> centers() => _rows('SELECT id, name, address, photo_path FROM centers ORDER BY name');
 
-  String createStudent({required String name, required String groupId, String birthDate = '', String course = '', String notes = '', int attentionLevel = 0}) {
+  String createCenter({required String name, String address = '', String photoPath = ''}) {
     final id = _uuid.v4();
-    _db.execute('INSERT INTO students(id, group_id, name, birth_date, course, notes, attention_level, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [id, groupId, name.trim(), birthDate, course, notes, attentionLevel.clamp(0, 2), DateTime.now().toUtc().toIso8601String()]);
+    _db.execute('INSERT INTO centers(id, name, address, photo_path, created_at) VALUES (?, ?, ?, ?, ?)', [id, name.trim(), address.trim(), photoPath, DateTime.now().toUtc().toIso8601String()]);
     return id;
   }
 
-  void updateStudent(Student student) => _db.execute('UPDATE students SET group_id = ?, name = ?, birth_date = ?, course = ?, notes = ?, attention_level = ? WHERE id = ?', [student.groupId, student.name.trim(), student.birthDate, student.course, student.notes, student.attentionLevel.clamp(0, 2), student.id]);
+  String createGroup({required String centerId, required String name}) {
+    final id = _uuid.v4();
+    _db.execute('INSERT INTO groups(id, center_id, name, created_at) VALUES (?, ?, ?, ?)', [id, centerId, name.trim(), DateTime.now().toUtc().toIso8601String()]);
+    return id;
+  }
+
+  List<Map<String, Object?>> groups({String? centerId}) => _rows('SELECT id, center_id, name FROM groups ${centerId == null ? '' : 'WHERE center_id = ?'} ORDER BY name', centerId == null ? [] : [centerId]);
+
+  List<Student> students({String query = ''}) {
+    final rows = _db.select('SELECT id, name, group_id, birth_date, course, notes, attention_level, photo_path FROM students WHERE name LIKE ? COLLATE NOCASE ORDER BY name LIMIT 200', ['%$query%']);
+    return rows.map((r) => Student(id: r['id'] as String, name: r['name'] as String, groupId: r['group_id'] as String, birthDate: r['birth_date'] as String? ?? '', course: r['course'] as String? ?? '', notes: r['notes'] as String? ?? '', attentionLevel: (r['attention_level'] as int?) ?? 0, photoPath: r['photo_path'] as String? ?? '')).toList();
+  }
+
+  String createStudent({required String name, required String groupId, String birthDate = '', String course = '', String notes = '', int attentionLevel = 0, String photoPath = ''}) {
+    final id = _uuid.v4();
+    _db.execute('INSERT INTO students(id, group_id, name, birth_date, course, notes, attention_level, photo_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, groupId, name.trim(), birthDate, course, notes, attentionLevel.clamp(0, 2), photoPath, DateTime.now().toUtc().toIso8601String()]);
+    return id;
+  }
+
+  void updateStudent(Student student) => _db.execute('UPDATE students SET group_id = ?, name = ?, birth_date = ?, course = ?, notes = ?, attention_level = ?, photo_path = ? WHERE id = ?', [student.groupId, student.name.trim(), student.birthDate, student.course, student.notes, student.attentionLevel.clamp(0, 2), student.photoPath, student.id]);
   void deleteStudent(String id) => _db.execute('DELETE FROM students WHERE id = ?', [id]);
 
   List<Professional> professionals({String query = ''}) {
@@ -83,11 +99,11 @@ class OrientationRepository {
 
   AppPreferences preferences() {
     final values = {for (final row in _db.select('SELECT key, value FROM app_preferences')) row['key'] as String: row['value'] as String};
-    return AppPreferences(navigation: values['navigation'] ?? 'grid', calendar: values['calendar'] ?? 'week', notes: values['notes'] ?? 'paper', seedColor: int.tryParse(values['seed_color'] ?? '', radix: 16) ?? 0xff087e8b, fontScale: double.tryParse(values['font_scale'] ?? '') ?? 1, community: values['community'] ?? 'Andalucía', language: values['language'] ?? 'spanish', lockEnabled: values['lock_enabled'] != '0', lockMinutes: (int.tryParse(values['lock_minutes'] ?? '') ?? 10).clamp(1, 120).toInt(), lockOnBackground: values['lock_on_background'] != '0');
+    return AppPreferences(navigation: values['navigation'] ?? 'grid', calendar: values['calendar'] ?? 'week', notes: values['notes'] ?? 'paper', seedColor: int.tryParse(values['seed_color'] ?? '', radix: 16) ?? 0xff087e8b, backgroundColor: int.tryParse(values['background_color'] ?? '', radix: 16) ?? 0xfff7fbff, textColor: int.tryParse(values['text_color'] ?? '', radix: 16) ?? 0xff123047, fontFamily: values['font_family'] ?? 'System', fontScale: double.tryParse(values['font_scale'] ?? '') ?? 1, community: values['community'] ?? 'Andalucía', language: values['language'] ?? 'spanish', lockEnabled: values['lock_enabled'] != '0', lockMinutes: (int.tryParse(values['lock_minutes'] ?? '') ?? 10).clamp(1, 120).toInt(), lockOnBackground: values['lock_on_background'] != '0');
   }
 
   void savePreferences(AppPreferences preferences) {
-    final values = {'navigation': preferences.navigation, 'calendar': preferences.calendar, 'notes': preferences.notes, 'seed_color': preferences.seedColor.toRadixString(16), 'font_scale': preferences.fontScale.toString(), 'community': preferences.community, 'language': preferences.language, 'lock_enabled': preferences.lockEnabled ? '1' : '0', 'lock_minutes': preferences.lockMinutes.clamp(1, 120).toString(), 'lock_on_background': preferences.lockOnBackground ? '1' : '0'};
+    final values = {'navigation': preferences.navigation, 'calendar': preferences.calendar, 'notes': preferences.notes, 'seed_color': preferences.seedColor.toRadixString(16), 'background_color': preferences.backgroundColor.toRadixString(16), 'text_color': preferences.textColor.toRadixString(16), 'font_family': preferences.fontFamily, 'font_scale': preferences.fontScale.toString(), 'community': preferences.community, 'language': preferences.language, 'lock_enabled': preferences.lockEnabled ? '1' : '0', 'lock_minutes': preferences.lockMinutes.clamp(1, 120).toString(), 'lock_on_background': preferences.lockOnBackground ? '1' : '0'};
     for (final entry in values.entries) {
       _db.execute('INSERT INTO app_preferences(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [entry.key, entry.value]);
     }

@@ -6,6 +6,7 @@ void createOrientationSchema(Database db) {
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,
       address TEXT NOT NULL DEFAULT '',
+      photo_path TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS groups (
@@ -22,6 +23,7 @@ void createOrientationSchema(Database db) {
       course TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       attention_level INTEGER NOT NULL DEFAULT 0,
+      photo_path TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS professionals (
@@ -223,6 +225,8 @@ void createOrientationSchema(Database db) {
   _ensureColumn(db, 'students', 'birth_date', "TEXT NOT NULL DEFAULT ''");
   _ensureColumn(db, 'students', 'course', "TEXT NOT NULL DEFAULT ''");
   _ensureColumn(db, 'students', 'attention_level', 'INTEGER NOT NULL DEFAULT 0');
+  _ensureColumn(db, 'students', 'photo_path', "TEXT NOT NULL DEFAULT ''");
+  _ensureColumn(db, 'centers', 'photo_path', "TEXT NOT NULL DEFAULT ''");
   _ensureColumn(db, 'professionals', 'attention_level', 'INTEGER NOT NULL DEFAULT 0');
   _ensureColumn(db, 'orientation_events', 'end_date', 'TEXT');
   _ensureColumn(db, 'orientation_events', 'professional_id', 'TEXT');
@@ -234,7 +238,7 @@ void createOrientationSchema(Database db) {
   _ensureColumn(db, 'orientation_events', 'recurrence', "TEXT NOT NULL DEFAULT ''");
   _ensureColumn(db, 'orientation_events', 'reminder_minutes', 'INTEGER NOT NULL DEFAULT 60');
   db.execute("INSERT OR IGNORE INTO service_types(id, name, duration_minutes, confidential, reminder_minutes) VALUES ('service-initial', 'Entrevista inicial', 60, 1, 1440), ('service-followup', 'Seguimiento individual', 45, 1, 60), ('service-family', 'Reunión con familia', 60, 1, 1440), ('service-tutor', 'Coordinación con tutor', 45, 1, 60), ('service-adaptation', 'Revisión de adaptación', 45, 1, 60), ('service-assessment', 'Valoración psicopedagógica', 90, 1, 1440)");
-  db.execute("INSERT OR IGNORE INTO app_preferences(key, value) VALUES ('navigation', 'grid'), ('calendar', 'week'), ('notes', 'paper'), ('seed_color', 'ff087e8b'), ('font_scale', '1'), ('community', 'Andalucía'), ('language', 'spanish'), ('lock_enabled', '1'), ('lock_minutes', '10'), ('lock_on_background', '1')");
+  db.execute("INSERT OR IGNORE INTO app_preferences(key, value) VALUES ('navigation', 'grid'), ('calendar', 'week'), ('notes', 'paper'), ('seed_color', 'ff087e8b'), ('background_color', 'fff7fbff'), ('text_color', 'ff123047'), ('font_family', 'System'), ('font_scale', '1'), ('community', 'Andalucía'), ('language', 'spanish'), ('lock_enabled', '1'), ('lock_minutes', '10'), ('lock_on_background', '1')");
   _ensureColumn(db, 'document_versions', 'signature_status', "TEXT NOT NULL DEFAULT 'unsigned'");
   _ensureColumn(db, 'document_versions', 'signature_profile_id', "TEXT NOT NULL DEFAULT ''");
   _ensureColumn(db, 'document_versions', 'signature_subject', "TEXT NOT NULL DEFAULT ''");

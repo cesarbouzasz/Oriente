@@ -14,11 +14,12 @@ import '../services/pin_unlock_service.dart';
 import 'login_page.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({required this.database, required this.databasePath, this.initialPreferences, this.onSaved, super.key});
+  const SettingsPage({required this.database, required this.databasePath, this.initialPreferences, this.onSaved, this.onExit, super.key});
   final EncryptedDatabase database;
   final String databasePath;
   final AppPreferences? initialPreferences;
   final ValueChanged<AppPreferences>? onSaved;
+  final VoidCallback? onExit;
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -30,6 +31,9 @@ class _SettingsPageState extends State<SettingsPage> {
   late final _repository = OrientationRepository(widget.database);
   double _fontScale = 1;
   Color _seedColor = const Color(0xff087e8b);
+  Color _backgroundColor = const Color(0xfff7fbff);
+  Color _textColor = const Color(0xff123047);
+  String _fontFamily = 'System';
   String? _message;
   String _navigation = 'grid';
   String _calendar = 'week';
@@ -58,6 +62,9 @@ class _SettingsPageState extends State<SettingsPage> {
     _calendar = preferences.calendar;
     _notes = preferences.notes;
     _seedColor = Color(preferences.seedColor);
+    _backgroundColor = Color(preferences.backgroundColor);
+    _textColor = Color(preferences.textColor);
+    _fontFamily = preferences.fontFamily;
     _fontScale = preferences.fontScale;
     _community = preferences.community;
     _language = AppLanguages.fromCode(preferences.language);
@@ -120,11 +127,17 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _saveConfiguration() {
-    final preferences = AppPreferences(navigation: _navigation, calendar: _calendar, notes: _notes, seedColor: _seedColor.value, fontScale: _fontScale, community: _community, language: _language.name, lockEnabled: _lockEnabled, lockMinutes: _lockMinutes, lockOnBackground: _lockOnBackground);
+    final preferences = AppPreferences(navigation: _navigation, calendar: _calendar, notes: _notes, seedColor: _seedColor.value, backgroundColor: _backgroundColor.value, textColor: _textColor.value, fontFamily: _fontFamily, fontScale: _fontScale, community: _community, language: _language.name, lockEnabled: _lockEnabled, lockMinutes: _lockMinutes, lockOnBackground: _lockOnBackground);
     _repository.savePreferences(preferences);
     _repository.saveIdentity(InstitutionalIdentity(centerName: _centerName.text.trim(), centerCode: _centerCode.text.trim(), address: _address.text.trim(), signerName: _signerName.text.trim(), signerRole: _signerRole.text.trim(), logoPath: _logoPath.text.trim(), sealPath: _sealPath.text.trim(), signaturePath: _signaturePath.text.trim()));
     widget.onSaved?.call(preferences);
     setState(() => _message = 'Configuración guardada en la base SQLCipher.');
+  }
+
+  Future<void> _leaveSettings() async {
+    final choice = await showDialog<String>(context: context, builder: (context) => AlertDialog(title: const Text('Salir de configuración'), content: const Text('¿Quieres guardar los cambios antes de salir?'), actions: [TextButton(onPressed: () => Navigator.pop(context, 'cancel'), child: const Text('Cancelar')), TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: const Text('Salir sin guardar')), FilledButton(onPressed: () => Navigator.pop(context, 'save'), child: const Text('Guardar y salir'))]));
+    if (choice == 'save') _saveConfiguration();
+    if (choice == 'save' || choice == 'discard') widget.onExit?.call();
   }
 
   Future<void> _pickIdentityFile(TextEditingController target, List<String> extensions) async {
@@ -146,6 +159,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) { final strings = AppStrings(_language); return ListView(padding: const EdgeInsets.all(24), children: [
+    Row(children: [IconButton(onPressed: _leaveSettings, icon: const Icon(Icons.arrow_back), tooltip: 'Volver'), Expanded(child: Text('Configuración', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)))]),
     Text(strings.get('design'), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
     const SizedBox(height: 6),
     Text(strings.get('designSubtitle'), style: Theme.of(context).textTheme.bodyLarge),
@@ -164,7 +178,7 @@ class _SettingsPageState extends State<SettingsPage> {
     const SizedBox(height: 18),
     _SectionCard(title: 'Combinaciones e Integración', subtitle: 'Comprueba el resultado antes de guardarlo', child: Wrap(spacing: 12, runSpacing: 12, children: [OutlinedButton.icon(onPressed: _preview, icon: const Icon(Icons.visibility_outlined), label: Text(strings.get('preview'))), FilledButton.icon(onPressed: _saveConfiguration, icon: const Icon(Icons.check), label: Text(strings.get('save')))])),
     const SizedBox(height: 18),
-    _SectionCard(title: 'Accesibilidad y seguridad', subtitle: 'Ajustes locales de la interfaz y protección de sesión', child: Column(children: [DropdownButtonFormField<Color>(value: _seedColor, decoration: const InputDecoration(labelText: 'Color de acento'), items: const [DropdownMenuItem(value: Color(0xff087e8b), child: Text('Turquesa')), DropdownMenuItem(value: Color(0xff6a4c93), child: Text('Violeta')), DropdownMenuItem(value: Color(0xff2d6a4f), child: Text('Verde'))], onChanged: (value) { if (value != null) setState(() => _seedColor = value); }), Row(children: [const Text('Tamaño del texto'), Expanded(child: Slider(value: _fontScale, min: .85, max: 1.25, divisions: 4, label: '${(_fontScale * 100).round()}%', onChanged: (value) => setState(() => _fontScale = value)))]), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloqueo automático por inactividad'), subtitle: const Text('Cierra la sesión y la base cifrada al agotarse el tiempo'), value: _lockEnabled, onChanged: (value) => setState(() => _lockEnabled = value)), if (_lockEnabled) DropdownButtonFormField<int>(value: _lockMinutes, decoration: const InputDecoration(labelText: 'Tiempo sin actividad'), items: const [DropdownMenuItem(value: 1, child: Text('1 minuto')), DropdownMenuItem(value: 5, child: Text('5 minutos')), DropdownMenuItem(value: 10, child: Text('10 minutos')), DropdownMenuItem(value: 15, child: Text('15 minutos')), DropdownMenuItem(value: 30, child: Text('30 minutos')), DropdownMenuItem(value: 60, child: Text('1 hora'))], onChanged: (value) { if (value != null) setState(() => _lockMinutes = value); }), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloquear al cambiar de ventana'), subtitle: const Text('También bloquea al minimizar o dejar la aplicación en segundo plano'), value: _lockOnBackground, onChanged: _lockEnabled ? (value) => setState(() => _lockOnBackground = value) : null)])),
+    _SectionCard(title: 'Apariencia y accesibilidad', subtitle: 'Personaliza colores, tipografía y tamaño sin descargar fuentes ni enviar datos.', child: Column(children: [DropdownButtonFormField<Color>(value: _backgroundColor, decoration: const InputDecoration(labelText: 'Color de fondo'), items: const [DropdownMenuItem(value: Color(0xfff7fbff), child: Text('Celeste muy claro')), DropdownMenuItem(value: Color(0xffffffff), child: Text('Blanco')), DropdownMenuItem(value: Color(0xfffff8ed), child: Text('Marfil')), DropdownMenuItem(value: Color(0xffeef7f2), child: Text('Verde suave'))], onChanged: (value) { if (value != null) setState(() => _backgroundColor = value); }), DropdownButtonFormField<Color>(value: _textColor, decoration: const InputDecoration(labelText: 'Color del texto'), items: const [DropdownMenuItem(value: Color(0xff123047), child: Text('Azul profundo')), DropdownMenuItem(value: Color(0xff202124), child: Text('Negro suave')), DropdownMenuItem(value: Color(0xff4a235a), child: Text('Ciruela')), DropdownMenuItem(value: Color(0xff174d36), child: Text('Verde oscuro'))], onChanged: (value) { if (value != null) setState(() => _textColor = value); }), DropdownButtonFormField<String>(value: _fontFamily, decoration: const InputDecoration(labelText: 'Tipo de letra'), items: const [DropdownMenuItem(value: 'System', child: Text('Sistema')), DropdownMenuItem(value: 'Sans', child: Text('Sans')), DropdownMenuItem(value: 'Serif', child: Text('Serif')), DropdownMenuItem(value: 'Monospace', child: Text('Monospace'))], onChanged: (value) { if (value != null) setState(() => _fontFamily = value); }), Row(children: [const Text('Tamaño del texto'), Expanded(child: Slider(value: _fontScale, min: .85, max: 1.25, divisions: 4, label: '${(_fontScale * 100).round()}%', onChanged: (value) => setState(() => _fontScale = value)))]), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloqueo automático por inactividad'), subtitle: const Text('Cierra la sesión y la base cifrada al agotarse el tiempo'), value: _lockEnabled, onChanged: (value) => setState(() => _lockEnabled = value)), if (_lockEnabled) DropdownButtonFormField<int>(value: _lockMinutes, decoration: const InputDecoration(labelText: 'Tiempo sin actividad'), items: const [DropdownMenuItem(value: 1, child: Text('1 minuto')), DropdownMenuItem(value: 5, child: Text('5 minutos')), DropdownMenuItem(value: 10, child: Text('10 minutos')), DropdownMenuItem(value: 15, child: Text('15 minutos')), DropdownMenuItem(value: 30, child: Text('30 minutos')), DropdownMenuItem(value: 60, child: Text('1 hora'))], onChanged: (value) { if (value != null) setState(() => _lockMinutes = value); }), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloquear al cambiar de ventana'), subtitle: const Text('También bloquea al minimizar o dejar la aplicación en segundo plano'), value: _lockOnBackground, onChanged: _lockEnabled ? (value) => setState(() => _lockOnBackground = value) : null)])),
     const SizedBox(height: 18),
     _SectionCard(title: 'Base de datos y copias de seguridad', subtitle: 'La base permanece cifrada y local', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock), title: const Text('Base SQLCipher'), subtitle: Text(widget.databasePath, maxLines: 2, overflow: TextOverflow.ellipsis)), Wrap(spacing: 8, runSpacing: 8, children: [FilledButton.icon(onPressed: _makeBackup, icon: const Icon(Icons.backup), label: const Text('Crear backup')), OutlinedButton.icon(onPressed: _restore, icon: const Icon(Icons.restore), label: const Text('Restaurar backup'))])])),
     if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
