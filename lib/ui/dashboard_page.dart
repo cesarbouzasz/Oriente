@@ -346,7 +346,17 @@ class _FunctionalModulePage extends StatelessWidget {
   const _FunctionalModulePage({required this.title, required this.icon, required this.database});
   final String title; final IconData icon; final EncryptedDatabase database;
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: Center(child: Card(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 16), Text(title, style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 8), const Text('Este módulo está preparado para completar la ficha y guardar el seguimiento en la base SQLCipher.'), const SizedBox(height: 20), FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.add), label: const Text('Crear registro'))]))));
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))),
+    body: Center(child: Card(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(height: 16),
+      Text(title, style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 8),
+      const Text('Este módulo está preparado para completar la ficha y guardar el seguimiento en la base SQLCipher.'),
+      const SizedBox(height: 20),
+      FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.add), label: const Text('Crear registro')),
+    ])))));
 }
 
 class _CentersPage extends StatelessWidget {

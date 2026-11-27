@@ -51,7 +51,7 @@ class _GaliciaFlagPainter extends CustomPainter {
     final path = Path()..moveTo(0, size.height * .35)..lineTo(size.width, 0)..lineTo(size.width, size.height * .28)..lineTo(0, size.height * .63)..close();
     canvas.drawPath(path, stripe);
     final cross = Paint()..color = const Color(0xffb99132)..strokeWidth = 1.4..style = PaintingStyle.stroke;
-    canvas.drawLine(14, 5, 14, 16, cross); canvas.drawLine(9, 10, 19, 10, cross);
+    canvas.drawLine(const Offset(14, 5), const Offset(14, 16), cross); canvas.drawLine(const Offset(9, 10), const Offset(19, 10), cross);
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;

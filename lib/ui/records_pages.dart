@@ -18,7 +18,7 @@ class _RecordsPageState extends State<RecordsPage> {
 
   Future<String> _pickPhoto() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
-    return result?.files.single.path ?? '';
+    return result?.single.path ?? '';
   }
 
   Future<void> _addCenter() async {
