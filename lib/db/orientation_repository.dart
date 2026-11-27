@@ -93,6 +93,9 @@ class OrientationRepository {
     return id;
   }
 
+  void updateServiceType({required String id, required String name, int durationMinutes = 60, bool confidential = true, int reminderMinutes = 60, String templatePath = ''}) => _db.execute('UPDATE service_types SET name = ?, duration_minutes = ?, confidential = ?, reminder_minutes = ?, template_path = ? WHERE id = ?', [name.trim(), durationMinutes.clamp(1, 1440), confidential ? 1 : 0, reminderMinutes.clamp(0, 10080), templatePath, id]);
+  void deleteServiceType(String id) => _db.execute('DELETE FROM service_types WHERE id = ?', [id]);
+
   void addServiceField({required String serviceTypeId, required String label, required String type, bool required = false, bool confidential = true, String options = ''}) => _db.execute('INSERT INTO service_form_fields(id, service_type_id, label, field_type, required, confidential, options) VALUES (?, ?, ?, ?, ?, ?, ?)', [_uuid.v4(), serviceTypeId, label.trim(), type, required ? 1 : 0, confidential ? 1 : 0, options]);
 
   List<ServiceFormField> serviceFields(String serviceTypeId) => _db.select('SELECT id, service_type_id, label, field_type, required, confidential, options FROM service_form_fields WHERE service_type_id = ? ORDER BY rowid', [serviceTypeId]).map((r) => ServiceFormField(id: r['id'] as String, serviceTypeId: r['service_type_id'] as String, label: r['label'] as String, type: r['field_type'] as String, required: (r['required'] as int) == 1, confidential: (r['confidential'] as int) == 1, options: r['options'] as String)).toList();

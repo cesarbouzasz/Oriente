@@ -342,21 +342,57 @@ class _SectionPage extends StatelessWidget {
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [Row(children: [IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back)), Icon(icon, size: 40), const SizedBox(width: 12), Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineMedium))]), const SizedBox(height: 16), ...items.map((item) => Card(child: ListTile(leading: Icon(icon), title: Text(item), trailing: const Icon(Icons.chevron_right), onTap: () => onItem?.call(item)))), if (footer != null) ...[const SizedBox(height: 16), footer!] ]);
 }
 
-class _FunctionalModulePage extends StatelessWidget {
+class _FunctionalModulePage extends StatefulWidget {
   const _FunctionalModulePage({required this.title, required this.icon, required this.database});
   final String title; final IconData icon; final EncryptedDatabase database;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))),
-    body: Center(child: Card(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary),
-      const SizedBox(height: 16),
-      Text(title, style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 8),
-      const Text('Este módulo está preparado para completar la ficha y guardar el seguimiento en la base SQLCipher.'),
-      const SizedBox(height: 20),
-      FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.add), label: const Text('Crear registro')),
-    ])))));
+  State<_FunctionalModulePage> createState() => _FunctionalModulePageState();
+}
+
+class _FunctionalModulePageState extends State<_FunctionalModulePage> {
+  late final OrientationRepository _repo = OrientationRepository(widget.database);
+  String? _studentId;
+  String _area = 'Lectura y escritura';
+  final _title = TextEditingController();
+  final _mainField = TextEditingController();
+  final _notes = TextEditingController();
+  String? _message;
+
+  @override
+  void dispose() { _title.dispose(); _mainField.dispose(); _notes.dispose(); super.dispose(); }
+
+  void _save() {
+    if (_studentId == null) { setState(() => _message = 'Selecciona primero un alumno o alumna.'); return; }
+    final title = _title.text.trim().isEmpty ? widget.title : _title.text.trim();
+    if (widget.title.startsWith('Pruebas')) {
+      _repo.addEvaluation(studentId: _studentId!, instrument: title, area: _area, directScore: _mainField.text, scaledScore: '', percentile: '', notes: _notes.text);
+    } else {
+      _repo.createDocumentVersion(studentId: _studentId!, type: widget.title, title: title, contentHash: _notes.text);
+    }
+    setState(() { _message = 'Registro guardado y vinculado a la ficha del alumno.'; _title.clear(); _mainField.clear(); _notes.clear(); });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final students = _repo.students();
+    final documents = _studentId == null ? <Map<String, Object?>>[] : _repo.documentVersions(_studentId!);
+    return Scaffold(appBar: AppBar(title: Text(widget.title), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: ListView(padding: const EdgeInsets.all(24), children: [
+      Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(widget.icon, size: 38, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 12), Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)))]),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(value: _studentId, decoration: const InputDecoration(labelText: 'Ficha de alumno asociada'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(), onChanged: (value) => setState(() => _studentId = value)),
+        const SizedBox(height: 12),
+        TextField(controller: _title, decoration: InputDecoration(labelText: widget.title.startsWith('Pruebas') ? 'Prueba o instrumento' : 'Título del documento')),
+        if (widget.title.startsWith('Pruebas')) DropdownButtonFormField<String>(value: _area, decoration: const InputDecoration(labelText: 'Área de valoración'), items: const [DropdownMenuItem(value: 'Lectura y escritura', child: Text('Lectura y escritura')), DropdownMenuItem(value: 'Matemáticas', child: Text('Matemáticas')), DropdownMenuItem(value: 'Atención y funciones ejecutivas', child: Text('Atención y funciones ejecutivas')), DropdownMenuItem(value: 'Lenguaje y comunicación', child: Text('Lenguaje y comunicación')), DropdownMenuItem(value: 'Socioemocional', child: Text('Socioemocional'))], onChanged: (value) { if (value != null) setState(() => _area = value); }),
+        if (widget.title.startsWith('Pruebas')) TextField(controller: _mainField, decoration: const InputDecoration(labelText: 'Puntuación directa / resultado principal')),
+        TextField(controller: _notes, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'Observaciones y texto del orientador', alignLabelWithHint: true)),
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: const Text('Guardar registro vinculado')),
+        if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700))),
+      ]))),
+      if (_studentId != null && !widget.title.startsWith('Pruebas')) ...[const SizedBox(height: 16), Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Documentos vinculados', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 8), if (documents.isEmpty) const Text('Todavía no hay documentos para esta ficha.'), ...documents.map((doc) => ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['status']} · versión ${doc['version']}'), onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(doc['title'] as String), content: Text('Documento vinculado a la ficha. Estado: ${doc['status']}.\nRuta: ${doc['file_path'] ?? 'pendiente de exportación'}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))])))])))],
+    ]));
+  }
 }
 
 class _CentersPage extends StatelessWidget {
