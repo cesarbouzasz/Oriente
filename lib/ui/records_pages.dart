@@ -23,7 +23,7 @@ class _RecordsPageState extends State<RecordsPage> {
   final _storage = PortableStorageService();
   String _query = '';
 
-  Future<String?> _pickPhoto() async {
+  Future<String> _pickPhoto() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
     final sourcePath = result?.single.path;
     if (sourcePath == null || sourcePath.isEmpty) return '';
