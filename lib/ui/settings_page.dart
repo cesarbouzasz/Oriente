@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:crypto/crypto.dart';
@@ -11,6 +13,8 @@ import '../services/backup_service.dart';
 import '../services/educational_template_catalog.dart';
 import '../services/file_selection_service.dart';
 import '../services/pin_unlock_service.dart';
+import '../services/portable_storage_service.dart';
+import 'package:path/path.dart' as p;
 import 'login_page.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -28,6 +32,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _backup = BackupService();
   final _files = FileSelectionService();
   final _pinService = PinUnlockService();
+  final _portableStorage = PortableStorageService();
   late final _repository = OrientationRepository(widget.database);
   double _fontScale = 1;
   Color _seedColor = const Color(0xff087e8b);
@@ -99,6 +104,21 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => _message = 'Copia cifrada verificada y registrada.');
     } catch (error) {
       if (mounted) setState(() => _message = 'No se pudo crear el backup: $error');
+    }
+  }
+
+  Future<void> _makePortableBackup() async {
+    try {
+      final root = await _portableStorage.root();
+      final directory = Directory(p.join(root.path, 'backups'));
+      await directory.create(recursive: true);
+      final backup = await _backup.createBackup(databasePath: widget.databasePath, destinationDirectory: directory.path, keepLatest: 10);
+      final bytes = await backup.readAsBytes();
+      _repository.recordBackup(path: backup.path, sha256: sha256.convert(bytes).toString(), sizeBytes: bytes.length);
+      _repository.logAudit(eventType: 'portable_backup_created', entityType: 'database', details: backup.path);
+      if (mounted) setState(() => _message = 'Backup portable creado, verificado y rotado en CercanoOrienteData/backups.');
+    } catch (error) {
+      if (mounted) setState(() => _message = 'No se pudo crear el backup portable: $error');
     }
   }
 
@@ -180,7 +200,7 @@ class _SettingsPageState extends State<SettingsPage> {
     const SizedBox(height: 18),
     _SectionCard(title: 'Apariencia y accesibilidad', subtitle: 'Personaliza colores, tipografía y tamaño sin descargar fuentes ni enviar datos.', child: Column(children: [DropdownButtonFormField<Color>(value: _backgroundColor, decoration: const InputDecoration(labelText: 'Color de fondo'), items: const [DropdownMenuItem(value: Color(0xfff7fbff), child: Text('Celeste muy claro')), DropdownMenuItem(value: Color(0xffffffff), child: Text('Blanco')), DropdownMenuItem(value: Color(0xfffff8ed), child: Text('Marfil')), DropdownMenuItem(value: Color(0xffeef7f2), child: Text('Verde suave'))], onChanged: (value) { if (value != null) setState(() => _backgroundColor = value); }), DropdownButtonFormField<Color>(value: _textColor, decoration: const InputDecoration(labelText: 'Color del texto'), items: const [DropdownMenuItem(value: Color(0xff123047), child: Text('Azul profundo')), DropdownMenuItem(value: Color(0xff202124), child: Text('Negro suave')), DropdownMenuItem(value: Color(0xff4a235a), child: Text('Ciruela')), DropdownMenuItem(value: Color(0xff174d36), child: Text('Verde oscuro'))], onChanged: (value) { if (value != null) setState(() => _textColor = value); }), DropdownButtonFormField<String>(value: _fontFamily, decoration: const InputDecoration(labelText: 'Tipo de letra'), items: const [DropdownMenuItem(value: 'System', child: Text('Sistema')), DropdownMenuItem(value: 'Sans', child: Text('Sans')), DropdownMenuItem(value: 'Serif', child: Text('Serif')), DropdownMenuItem(value: 'Monospace', child: Text('Monospace'))], onChanged: (value) { if (value != null) setState(() => _fontFamily = value); }), Row(children: [const Text('Tamaño del texto'), Expanded(child: Slider(value: _fontScale, min: .85, max: 1.25, divisions: 4, label: '${(_fontScale * 100).round()}%', onChanged: (value) => setState(() => _fontScale = value)))]), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloqueo automático por inactividad'), subtitle: const Text('Cierra la sesión y la base cifrada al agotarse el tiempo'), value: _lockEnabled, onChanged: (value) => setState(() => _lockEnabled = value)), if (_lockEnabled) DropdownButtonFormField<int>(value: _lockMinutes, decoration: const InputDecoration(labelText: 'Tiempo sin actividad'), items: const [DropdownMenuItem(value: 1, child: Text('1 minuto')), DropdownMenuItem(value: 5, child: Text('5 minutos')), DropdownMenuItem(value: 10, child: Text('10 minutos')), DropdownMenuItem(value: 15, child: Text('15 minutos')), DropdownMenuItem(value: 30, child: Text('30 minutos')), DropdownMenuItem(value: 60, child: Text('1 hora'))], onChanged: (value) { if (value != null) setState(() => _lockMinutes = value); }), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloquear al cambiar de ventana'), subtitle: const Text('También bloquea al minimizar o dejar la aplicación en segundo plano'), value: _lockOnBackground, onChanged: _lockEnabled ? (value) => setState(() => _lockOnBackground = value) : null)])),
     const SizedBox(height: 18),
-    _SectionCard(title: 'Base de datos y copias de seguridad', subtitle: 'La base permanece cifrada y local', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock), title: const Text('Base SQLCipher'), subtitle: Text(widget.databasePath, maxLines: 2, overflow: TextOverflow.ellipsis)), Wrap(spacing: 8, runSpacing: 8, children: [FilledButton.icon(onPressed: _makeBackup, icon: const Icon(Icons.backup), label: const Text('Crear backup')), OutlinedButton.icon(onPressed: _restore, icon: const Icon(Icons.restore), label: const Text('Restaurar backup'))])])),
+    _SectionCard(title: 'Base de datos y copias de seguridad', subtitle: 'La base permanece cifrada y local', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock), title: const Text('Base SQLCipher'), subtitle: Text(widget.databasePath, maxLines: 2, overflow: TextOverflow.ellipsis)), Wrap(spacing: 8, runSpacing: 8, children: [FilledButton.icon(onPressed: _makePortableBackup, icon: const Icon(Icons.usb), label: const Text('Backup portable')), OutlinedButton.icon(onPressed: _makeBackup, icon: const Icon(Icons.backup), label: const Text('Elegir carpeta')), OutlinedButton.icon(onPressed: _restore, icon: const Icon(Icons.restore), label: const Text('Restaurar backup'))])])),
     if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
   ]); }
 
