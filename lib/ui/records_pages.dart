@@ -8,6 +8,7 @@ import '../db/orientation_repository.dart';
 import '../models/orientation_models.dart';
 import '../services/document_import_service.dart';
 import '../services/document_export_service.dart';
+import '../services/portable_storage_service.dart';
 
 class RecordsPage extends StatefulWidget {
   const RecordsPage({required this.database, super.key});
@@ -19,11 +20,15 @@ class _RecordsPageState extends State<RecordsPage> {
   late final _repo = OrientationRepository(widget.database);
   final _importer = DocumentImportService();
   final _exporter = DocumentExportService();
+  final _storage = PortableStorageService();
   String _query = '';
 
-  Future<String> _pickPhoto() async {
+  Future<String?> _pickPhoto() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
-    return result?.single.path ?? '';
+    final sourcePath = result?.single.path;
+    if (sourcePath == null || sourcePath.isEmpty) return '';
+    final stored = await _storage.copyInto(sourcePath, 'fotos');
+    return _storage.relativePath(stored.path);
   }
 
   Future<void> _importDocument() async {
@@ -31,11 +36,12 @@ class _RecordsPageState extends State<RecordsPage> {
     if (students.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Crea primero una ficha de alumno.'))); return; }
     final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['docx', 'odt', 'xlsx', 'pdf', 'txt', 'md', 'csv']);
     if (selected == null || selected.isEmpty || !mounted) return;
-    final file = selected.single;
-    final path = file.path;
-    if (path == null) return;
-    try {
-      final draft = await _importer.extract(Uint8List.fromList(await File(path).readAsBytes()), file.name);
+      final file = selected.single;
+      final path = file.path;
+      if (path == null) return;
+      final storedDocument = await _storage.copyInto(path, 'documentos');
+      try {
+      final draft = await _importer.extract(Uint8List.fromList(await storedDocument.readAsBytes()), file.name);
       if (!mounted) return;
       String studentId = students.first.id;
       final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Revisión de importación'), content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [DropdownButtonFormField<String>(value: studentId, decoration: const InputDecoration(labelText: 'Ficha que se cubrirá'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text('${item.name} · ${item.id.substring(0, 8)}'))).toList(), onChanged: (value) { if (value != null) setDialog(() => studentId = value); }), Text('Formato: ${draft.sourceFormat}. Revisa los datos antes de guardarlos.', style: Theme.of(context).textTheme.bodySmall), ...draft.fields.map((field) => ListTile(dense: true, leading: Icon(field.confidence >= .75 ? Icons.check_circle : Icons.help_outline, color: field.confidence >= .75 ? Colors.green : Colors.orange), title: Text(field.label), subtitle: Text('${field.value}\nConfianza: ${(field.confidence * 100).round()}% · ${field.origin}')))]))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar revisado'))]))) ?? false;
@@ -47,6 +53,7 @@ class _RecordsPageState extends State<RecordsPage> {
       final importedBirth = field('birthDate');
       final importedCourse = field('course');
       _repo.updateStudent(Student(id: current.id, name: importedName.confidence >= .75 ? importedName.value : current.name, groupId: current.groupId, birthDate: importedBirth.confidence >= .75 ? importedBirth.value : current.birthDate, course: importedCourse.confidence >= .75 ? importedCourse.value : current.course, notes: '${current.notes}\n$importedNotes'.trim(), attentionLevel: current.attentionLevel, photoPath: current.photoPath));
+      _repo.createDocumentVersion(studentId: current.id, type: draft.sourceFormat, title: file.name, path: await _storage.relativePath(storedDocument.path));
       setState(() {});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Datos importados y guardados tras revisión.')));
     } on UnsupportedError catch (error) {
@@ -139,7 +146,14 @@ class _RecordsPageState extends State<RecordsPage> {
     name.dispose(); role.dispose();
   }
 
-  Widget _photoAvatar(String? path, IconData fallback) => path != null && path.isNotEmpty && File(path).existsSync() ? CircleAvatar(backgroundImage: FileImage(File(path))) : CircleAvatar(child: Icon(fallback));
+  Widget _photoAvatar(String? path, IconData fallback) {
+    if (path == null || path.isEmpty) return CircleAvatar(child: Icon(fallback));
+    return FutureBuilder<File>(future: _storage.resolve(path), builder: (context, snapshot) {
+      final file = snapshot.data;
+      if (file != null && file.existsSync()) return CircleAvatar(backgroundImage: FileImage(file));
+      return CircleAvatar(child: Icon(fallback));
+    });
+  }
 
   Future<void> _showDocument(Map<String, Object?> doc) => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(doc['title'] as String), content: Text('Documento vinculado a esta ficha.\nTipo: ${doc['document_type']}\nEstado: ${doc['status']}\nVersión: ${doc['version']}\nRuta: ${doc['file_path'] ?? 'pendiente de exportación'}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
 
