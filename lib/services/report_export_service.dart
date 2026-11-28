@@ -16,6 +16,7 @@ class ReportExportService {
       pw.Text('Ficha de alumno', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 16),
       pw.Text('Nombre: ${student.name}'),
+      pw.Text('ID persona: ${student.id}'),
       pw.Text('Curso/grupo: ${student.course.isEmpty ? student.groupId : student.course}'),
       pw.Text('Fecha de nacimiento: ${student.birthDate}'),
       pw.SizedBox(height: 12),
@@ -41,6 +42,7 @@ class ReportExportService {
       pw.SizedBox(height: 16),
       pw.Text('Identificación del alumno', style: _heading),
       pw.Text('Nombre: ${student.name}'),
+      pw.Text('ID persona: ${student.id}'),
       pw.Text('Curso/grupo: ${student.course.isEmpty ? student.groupId : student.course}'),
       if (student.birthDate.isNotEmpty) pw.Text('Fecha de nacimiento: ${student.birthDate}'),
       if (student.notes.isNotEmpty) pw.Text('Observaciones: ${student.notes}'),
@@ -80,6 +82,7 @@ class ReportExportService {
   Future<Uri?> exportStudentMarkdown(Student student) => _saveText('ficha_${_safe(student.name)}.md', '''# Ficha de alumno
 
 - **Nombre:** ${student.name}
+- **ID persona:** ${student.id}
 - **Curso/grupo:** ${student.course.isEmpty ? student.groupId : student.course}
 - **Fecha de nacimiento:** ${student.birthDate}
 

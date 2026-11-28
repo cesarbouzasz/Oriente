@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
 import '../models/orientation_models.dart';
+import '../services/document_import_service.dart';
 
 class RecordsPage extends StatefulWidget {
   const RecordsPage({required this.database, super.key});
@@ -14,10 +16,42 @@ class RecordsPage extends StatefulWidget {
 
 class _RecordsPageState extends State<RecordsPage> {
   late final _repo = OrientationRepository(widget.database);
+  final _importer = DocumentImportService();
+  String _query = '';
 
   Future<String> _pickPhoto() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
     return result?.single.path ?? '';
+  }
+
+  Future<void> _importDocument() async {
+    final students = _repo.students();
+    if (students.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Crea primero una ficha de alumno.'))); return; }
+    final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['docx', 'odt', 'xlsx', 'pdf', 'txt', 'md', 'csv']);
+    if (selected == null || selected.isEmpty || !mounted) return;
+    final file = selected.single;
+    final path = file.path;
+    if (path == null) return;
+    try {
+      final draft = await _importer.extract(Uint8List.fromList(await File(path).readAsBytes()), file.name);
+      if (!mounted) return;
+      String studentId = students.first.id;
+      final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Revisión de importación'), content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [DropdownButtonFormField<String>(value: studentId, decoration: const InputDecoration(labelText: 'Ficha que se cubrirá'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text('${item.name} · ${item.id.substring(0, 8)}'))).toList(), onChanged: (value) { if (value != null) setDialog(() => studentId = value); }), Text('Formato: ${draft.sourceFormat}. Revisa los datos antes de guardarlos.', style: Theme.of(context).textTheme.bodySmall), ...draft.fields.map((field) => ListTile(dense: true, leading: Icon(field.confidence >= .75 ? Icons.check_circle : Icons.help_outline, color: field.confidence >= .75 ? Colors.green : Colors.orange), title: Text(field.label), subtitle: Text('${field.value}\nConfianza: ${(field.confidence * 100).round()}% · ${field.origin}')))]))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar revisado'))]))) ?? false;
+      if (!accepted || !mounted) return;
+      final current = students.firstWhere((item) => item.id == studentId);
+      TemplateFieldProposal field(String key) => draft.fields.firstWhere((item) => item.key == key);
+      final importedNotes = draft.fields.where((field) => field.accepted).map((field) => '${field.label}: ${field.value}').join('\n');
+      final importedName = field('name');
+      final importedBirth = field('birthDate');
+      final importedCourse = field('course');
+      _repo.updateStudent(Student(id: current.id, name: importedName.confidence >= .75 ? importedName.value : current.name, groupId: current.groupId, birthDate: importedBirth.confidence >= .75 ? importedBirth.value : current.birthDate, course: importedCourse.confidence >= .75 ? importedCourse.value : current.course, notes: '${current.notes}\n$importedNotes'.trim(), attentionLevel: current.attentionLevel, photoPath: current.photoPath));
+      setState(() {});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Datos importados y guardados tras revisión.')));
+    } on UnsupportedError catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message ?? 'Formato no compatible.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo leer el documento: $error')));
+    }
   }
 
   Future<void> _addCenter() async {
@@ -48,6 +82,19 @@ class _RecordsPageState extends State<RecordsPage> {
       if (mounted) setState(() {});
     }
     for (final controller in [name, address, code, contact, director, services]) { controller.dispose(); }
+  }
+
+  Future<void> _editCenter(Map<String, Object?> center) async {
+    final name = TextEditingController(text: center['name'] as String? ?? '');
+    final address = TextEditingController(text: center['address'] as String? ?? '');
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Editar centro'), content: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre')), TextField(controller: address, maxLines: 4, decoration: const InputDecoration(labelText: 'Datos del centro'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))])) ?? false;
+    if (ok && name.text.trim().isNotEmpty) { _repo.updateCenter(id: center['id'] as String, name: name.text, address: address.text); if (mounted) setState(() {}); }
+    name.dispose(); address.dispose();
+  }
+
+  Future<void> _deleteCenter(Map<String, Object?> center) async {
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Eliminar centro'), content: Text('¿Eliminar el centro “${center['name']}” y sus grupos asociados?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Eliminar'))])) ?? false;
+    if (ok) { _repo.deleteCenter(center['id'] as String); if (mounted) setState(() {}); }
   }
 
   Future<void> _addStudent() async {
@@ -94,12 +141,27 @@ class _RecordsPageState extends State<RecordsPage> {
 
   Future<void> _showDocument(Map<String, Object?> doc) => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(doc['title'] as String), content: Text('Documento vinculado a esta ficha.\nTipo: ${doc['document_type']}\nEstado: ${doc['status']}\nVersión: ${doc['version']}\nRuta: ${doc['file_path'] ?? 'pendiente de exportación'}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
 
+  Future<void> _editStudent(Student item) async {
+    final name = TextEditingController(text: item.name);
+    final course = TextEditingController(text: item.course);
+    final notes = TextEditingController(text: item.notes);
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Editar ficha de alumno'), content: SingleChildScrollView(child: Column(children: [TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre')), TextField(controller: course, decoration: const InputDecoration(labelText: 'Curso / grupo')), TextField(controller: notes, minLines: 6, maxLines: 12, decoration: const InputDecoration(labelText: 'Campos y observaciones del orientador', alignLabelWithHint: true))])), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))])) ?? false;
+    if (ok && name.text.trim().isNotEmpty) { _repo.updateStudent(Student(id: item.id, name: name.text, groupId: item.groupId, birthDate: item.birthDate, course: course.text, notes: notes.text, attentionLevel: item.attentionLevel, photoPath: item.photoPath)); if (mounted) setState(() {}); }
+    name.dispose(); course.dispose(); notes.dispose();
+  }
+
+  Future<void> _deleteStudent(Student item) async {
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Eliminar ficha'), content: Text('¿Eliminar “${item.name}” y sus documentos vinculados?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Eliminar'))])) ?? false;
+    if (ok) { _repo.deleteStudent(item.id); if (mounted) setState(() {}); }
+  }
+
   Widget _studentTile(Student item) {
     final docs = _repo.documentVersions(item.id);
     return Card(child: ExpansionTile(
       leading: _photoAvatar(item.photoPath, Icons.person),
+      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
       title: Text(item.name),
-      subtitle: Text('${item.course}\n${item.notes}', maxLines: 4, overflow: TextOverflow.ellipsis),
+      subtitle: Text('ID persona: ${item.id}\n${item.course}\n${item.notes}', maxLines: 5, overflow: TextOverflow.ellipsis),
       children: [
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text('Informes y documentos vinculados', style: Theme.of(context).textTheme.titleMedium))),
         if (docs.isEmpty) const ListTile(dense: true, title: Text('No hay informes vinculados todavía.')),
@@ -110,13 +172,15 @@ class _RecordsPageState extends State<RecordsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final students = _repo.students(); final professionals = _repo.professionals(); final centers = _repo.centers();
+    final students = _repo.students(query: _query); final professionals = _repo.professionals(query: _query); final centers = _repo.centers(query: _query);
     return Scaffold(appBar: AppBar(title: const Text('Fichas y personas'), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [Expanded(child: Text('Centros y fichas', style: Theme.of(context).textTheme.headlineSmall)), OutlinedButton.icon(onPressed: _addCenter, icon: const Icon(Icons.add_business), label: const Text('Centro'))]),
       const SizedBox(height: 8),
-      ...centers.map((c) => ListTile(leading: _photoAvatar(c['photo_path'] as String?, Icons.school), title: Text(c['name'] as String), subtitle: Text(c['address'] as String))),
+      TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Buscar por ID, nombre, curso, notas o dirección', border: OutlineInputBorder()), onChanged: (value) => setState(() => _query = value.trim())),
+      const SizedBox(height: 8),
+      ...centers.map((c) => ListTile(leading: _photoAvatar(c['photo_path'] as String?, Icons.school), title: Text(c['name'] as String), subtitle: Text('ID centro: ${c['id']}\n${c['address']}'), onTap: () => _editCenter(c), trailing: IconButton(onPressed: () => _deleteCenter(c), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar centro'))),
       const Divider(),
-      Wrap(spacing: 8, children: [FilledButton.icon(onPressed: _addStudent, icon: const Icon(Icons.person_add), label: const Text('Nueva ficha alumno')), OutlinedButton.icon(onPressed: _addProfessional, icon: const Icon(Icons.badge), label: const Text('Nuevo profesional'))]),
+      Wrap(spacing: 8, children: [FilledButton.icon(onPressed: _addStudent, icon: const Icon(Icons.person_add), label: const Text('Nueva ficha alumno')), OutlinedButton.icon(onPressed: _addProfessional, icon: const Icon(Icons.badge), label: const Text('Nuevo profesional')), OutlinedButton.icon(onPressed: _importDocument, icon: const Icon(Icons.file_open), label: const Text('Importar documento'))]),
       const SizedBox(height: 16), Text('Alumnos', style: Theme.of(context).textTheme.titleLarge),
       if (students.isEmpty) const ListTile(title: Text('Todavía no hay fichas. Pulsa “Nueva ficha alumno”.')),
       ...students.map(_studentTile),

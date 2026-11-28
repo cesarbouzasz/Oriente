@@ -1,0 +1,89 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:xml/xml.dart';
+
+import '../models/orientation_models.dart';
+
+class DocumentImportService {
+  Future<TemplateReviewDraft> extract(Uint8List bytes, String fileName) async {
+    final extension = fileName.split('.').last.toLowerCase();
+    String text;
+    switch (extension) {
+      case 'docx':
+        text = _xmlText(_archiveText(bytes, 'word/document.xml'));
+        break;
+      case 'odt':
+        text = _xmlText(_archiveText(bytes, 'content.xml'));
+        break;
+      case 'xlsx':
+        text = _xlsxText(bytes);
+        break;
+      case 'txt':
+      case 'md':
+      case 'csv':
+        text = utf8.decode(bytes, allowMalformed: true);
+        break;
+      case 'pdf':
+        throw UnsupportedError('La extracción de texto PDF requiere un motor PDF nativo. Puedes importar el PDF como documento y revisar sus datos manualmente.');
+      default:
+        throw UnsupportedError('Formato .$extension no compatible. Usa DOCX, ODT, XLSX, PDF, TXT, MD o CSV.');
+    }
+    return TemplateReviewDraft(fields: _proposals(text), sourceFormat: extension, sourceText: text, templateFormat: 'ficha_alumno');
+  }
+
+  String _archiveText(Uint8List bytes, String name) {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final file = archive.files.where((item) => item.name == name).firstOrNull;
+    if (file == null) throw FormatException('El archivo no contiene $name.');
+    return utf8.decode(file.content as List<int>, allowMalformed: true);
+  }
+
+  String _xmlText(String source) {
+    final document = XmlDocument.parse(source);
+    return document.descendants.whereType<XmlText>().map((node) => node.value.trim()).where((value) => value.isNotEmpty).join(' ');
+  }
+
+  String _xlsxText(Uint8List bytes) {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final sharedFile = archive.files.where((item) => item.name == 'xl/sharedStrings.xml').firstOrNull;
+    final shared = sharedFile == null ? <String>[] : XmlDocument.parse(utf8.decode(sharedFile.content as List<int>, allowMalformed: true)).descendants.whereType<XmlElement>().where((node) => node.name.local == 'si').map((node) => node.descendants.whereType<XmlText>().map((text) => text.value).join()).toList();
+    final rows = archive.files.where((item) => item.name.startsWith('xl/worksheets/') && item.name.endsWith('.xml'));
+    final values = <String>[];
+    for (final rowFile in rows) {
+      final document = XmlDocument.parse(utf8.decode(rowFile.content as List<int>, allowMalformed: true));
+      for (final cell in document.descendants.whereType<XmlElement>().where((node) => node.name.local == 'c')) {
+        final type = cell.getAttribute('t');
+        final value = cell.descendants.whereType<XmlElement>().where((node) => node.name.local == 'v').firstOrNull?.innerText ?? '';
+        if (value.isEmpty) continue;
+        values.add(type == 's' && int.tryParse(value) != null && int.parse(value) < shared.length ? shared[int.parse(value)] : value);
+      }
+    }
+    return values.join(' | ');
+  }
+
+  List<TemplateFieldProposal> _proposals(String text) {
+    final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    String find(List<String> labels) {
+      for (final label in labels) {
+        final match = RegExp('${RegExp.escape(label)}\\s*[:\\-]?\\s*([^|;\\n]+)', caseSensitive: false).firstMatch(text);
+        if (match != null) return match.group(1)!.trim();
+      }
+      return '';
+    }
+    final candidates = <Map<String, Object>>[
+      {'key': 'name', 'label': 'Nombre y apellidos', 'value': find(['nombre y apellidos', 'nombre completo', 'alumno', 'alumna', 'nombre'])},
+      {'key': 'birthDate', 'label': 'Fecha de nacimiento', 'value': find(['fecha de nacimiento', 'nacimiento'])},
+      {'key': 'course', 'label': 'Curso / grupo', 'value': find(['curso', 'etapa', 'grupo'])},
+      {'key': 'guardians', 'label': 'Tutores legales', 'value': find(['tutores legales', 'familia', 'padre', 'madre'])},
+      {'key': 'needs', 'label': 'Necesidades o motivo de atención', 'value': find(['necesidades', 'diagnóstico', 'motivo'])},
+      {'key': 'notes', 'label': 'Texto del orientador', 'value': find(['observaciones', 'valoración', 'notas', 'conclusiones'])},
+    ];
+    return candidates.map((item) => TemplateFieldProposal(key: item['key']! as String, label: item['label']! as String, value: (item['value']! as String).isEmpty ? normalized : item['value']! as String, confidence: (item['value']! as String).isEmpty ? .35 : .88, origin: 'Detectado en el documento')).toList();
+  }
+}
+
+extension<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

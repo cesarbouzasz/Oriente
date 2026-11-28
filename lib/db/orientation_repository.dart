@@ -11,13 +11,16 @@ class OrientationRepository {
   final _uuid = const Uuid();
   Database get _db => _encrypted.database;
 
-  List<Map<String, Object?>> centers() => _rows('SELECT id, name, address, photo_path FROM centers ORDER BY name');
+  List<Map<String, Object?>> centers({String query = ''}) => _rows('SELECT id, name, address, photo_path FROM centers WHERE (id LIKE ? OR name LIKE ? OR address LIKE ?) COLLATE NOCASE ORDER BY name', ['%$query%', '%$query%', '%$query%']);
 
   String createCenter({required String name, String address = '', String photoPath = ''}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO centers(id, name, address, photo_path, created_at) VALUES (?, ?, ?, ?, ?)', [id, name.trim(), address.trim(), photoPath, DateTime.now().toUtc().toIso8601String()]);
     return id;
   }
+
+  void updateCenter({required String id, required String name, required String address, String? photoPath}) => _db.execute(photoPath == null ? 'UPDATE centers SET name = ?, address = ? WHERE id = ?' : 'UPDATE centers SET name = ?, address = ?, photo_path = ? WHERE id = ?', photoPath == null ? [name.trim(), address.trim(), id] : [name.trim(), address.trim(), photoPath, id]);
+  void deleteCenter(String id) => _db.execute('DELETE FROM centers WHERE id = ?', [id]);
 
   String createGroup({required String centerId, required String name}) {
     final id = _uuid.v4();
@@ -28,7 +31,7 @@ class OrientationRepository {
   List<Map<String, Object?>> groups({String? centerId}) => _rows('SELECT id, center_id, name FROM groups ${centerId == null ? '' : 'WHERE center_id = ?'} ORDER BY name', centerId == null ? [] : [centerId]);
 
   List<Student> students({String query = ''}) {
-    final rows = _db.select('SELECT id, name, group_id, birth_date, course, notes, attention_level, photo_path FROM students WHERE name LIKE ? COLLATE NOCASE ORDER BY name LIMIT 200', ['%$query%']);
+    final rows = _db.select('SELECT id, name, group_id, birth_date, course, notes, attention_level, photo_path FROM students WHERE (id LIKE ? OR name LIKE ? OR course LIKE ? OR notes LIKE ?) COLLATE NOCASE ORDER BY name LIMIT 200', ['%$query%', '%$query%', '%$query%', '%$query%']);
     return rows.map((r) => Student(id: r['id'] as String, name: r['name'] as String, groupId: r['group_id'] as String, birthDate: r['birth_date'] as String? ?? '', course: r['course'] as String? ?? '', notes: r['notes'] as String? ?? '', attentionLevel: (r['attention_level'] as int?) ?? 0, photoPath: r['photo_path'] as String? ?? '')).toList();
   }
 
