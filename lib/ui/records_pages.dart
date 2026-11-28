@@ -22,6 +22,9 @@ class _RecordsPageState extends State<RecordsPage> {
   final _exporter = DocumentExportService();
   final _storage = PortableStorageService();
   String _query = '';
+  String? _centerFilter;
+  String? _groupFilter;
+  int? _attentionFilter;
 
   Future<String> _pickPhoto() async {
     final result = await FilePicker.pickFiles(type: FileType.image);
@@ -181,7 +184,7 @@ class _RecordsPageState extends State<RecordsPage> {
   Widget _studentTile(Student item) {
     final docs = _repo.documentVersions(item.id);
     return Card(child: ExpansionTile(
-      leading: _photoAvatar(item.photoPath, Icons.person),
+      leading: Row(mainAxisSize: MainAxisSize.min, children: [_AttentionDot(level: item.attentionLevel), const SizedBox(width: 6), _photoAvatar(item.photoPath, Icons.person)]),
       trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), PopupMenuButton<String>(onSelected: (value) => _exportStudent(item, value), itemBuilder: (context) => const [PopupMenuItem(value: 'docx', child: Text('Exportar DOCX')), PopupMenuItem(value: 'odt', child: Text('Exportar ODT')), PopupMenuItem(value: 'xlsx', child: Text('Exportar XLSX'))]), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
       title: Text(item.name),
       subtitle: Text('ID persona: ${item.id}\n${item.course}\n${item.notes}', maxLines: 5, overflow: TextOverflow.ellipsis),
@@ -193,13 +196,31 @@ class _RecordsPageState extends State<RecordsPage> {
     ));
   }
 
+  Widget _filters(List<Map<String, Object?>> centers) {
+    final groups = _repo.groups(centerId: _centerFilter);
+    if (_groupFilter != null && !groups.any((group) => group['id'] == _groupFilter)) _groupFilter = null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Wrap(spacing: 18, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          DropdownButton<String>(value: _centerFilter, hint: const Text('Todos los centros'), underline: const SizedBox(), items: centers.map((center) => DropdownMenuItem(value: center['id'] as String, child: Text(center['name'] as String))).toList(), onChanged: (value) => setState(() { _centerFilter = value; _groupFilter = null; })),
+          DropdownButton<String>(value: _groupFilter, hint: const Text('Todos los grupos'), underline: const SizedBox(), items: groups.map((group) => DropdownMenuItem(value: group['id'] as String, child: Text(group['name'] as String))).toList(), onChanged: (value) => setState(() => _groupFilter = value)),
+          DropdownButton<int>(value: _attentionFilter ?? -1, underline: const SizedBox(), items: const [DropdownMenuItem(value: -1, child: Text('Todos los niveles')), DropdownMenuItem(value: 0, child: Text('Verde · seguimiento ordinario')), DropdownMenuItem(value: 1, child: Text('Ámbar · atención')), DropdownMenuItem(value: 2, child: Text('Rojo · prioridad'))], onChanged: (value) => setState(() => _attentionFilter = value == null || value < 0 ? null : value)),
+          if (_centerFilter != null || _groupFilter != null || _attentionFilter != null) TextButton.icon(onPressed: () => setState(() { _centerFilter = null; _groupFilter = null; _attentionFilter = null; }), icon: const Icon(Icons.clear), label: const Text('Limpiar filtros')),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final students = _repo.students(query: _query); final professionals = _repo.professionals(query: _query); final centers = _repo.centers(query: _query);
+    final students = _repo.students(query: _query, centerId: _centerFilter, groupId: _groupFilter, attentionLevel: _attentionFilter); final professionals = _repo.professionals(query: _query); final centers = _repo.centers(query: _query);
     return Scaffold(appBar: AppBar(title: const Text('Fichas y personas'), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [Expanded(child: Text('Centros y fichas', style: Theme.of(context).textTheme.headlineSmall)), OutlinedButton.icon(onPressed: _addCenter, icon: const Icon(Icons.add_business), label: const Text('Centro'))]),
       const SizedBox(height: 8),
       TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Buscar por ID, nombre, curso, notas o dirección', border: OutlineInputBorder()), onChanged: (value) => setState(() => _query = value.trim())),
+      const SizedBox(height: 8),
+      _filters(centers),
       const SizedBox(height: 8),
       ...centers.map((c) => ListTile(leading: _photoAvatar(c['photo_path'] as String?, Icons.school), title: Text(c['name'] as String), subtitle: Text('ID centro: ${c['id']}\n${c['address']}'), onTap: () => _editCenter(c), trailing: IconButton(onPressed: () => _deleteCenter(c), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar centro'))),
       const Divider(),

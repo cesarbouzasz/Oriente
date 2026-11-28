@@ -30,8 +30,8 @@ class OrientationRepository {
 
   List<Map<String, Object?>> groups({String? centerId}) => _rows('SELECT id, center_id, name FROM groups ${centerId == null ? '' : 'WHERE center_id = ?'} ORDER BY name', centerId == null ? [] : [centerId]);
 
-  List<Student> students({String query = ''}) {
-    final rows = _db.select('SELECT id, name, group_id, birth_date, course, notes, attention_level, photo_path FROM students WHERE (id LIKE ? OR name LIKE ? OR course LIKE ? OR notes LIKE ?) COLLATE NOCASE ORDER BY name LIMIT 200', ['%$query%', '%$query%', '%$query%', '%$query%']);
+  List<Student> students({String query = '', String? centerId, String? groupId, int? attentionLevel}) {
+    final rows = _db.select('SELECT s.id, s.name, s.group_id, s.birth_date, s.course, s.notes, s.attention_level, s.photo_path FROM students s JOIN groups g ON g.id = s.group_id WHERE (s.id LIKE ? OR s.name LIKE ? OR s.course LIKE ? OR s.notes LIKE ?) COLLATE NOCASE AND (? IS NULL OR g.center_id = ?) AND (? IS NULL OR s.group_id = ?) AND (? IS NULL OR s.attention_level = ?) ORDER BY s.name LIMIT 200', ['%$query%', '%$query%', '%$query%', '%$query%', centerId, centerId, groupId, groupId, attentionLevel, attentionLevel]);
     return rows.map((r) => Student(id: r['id'] as String, name: r['name'] as String, groupId: r['group_id'] as String, birthDate: r['birth_date'] as String? ?? '', course: r['course'] as String? ?? '', notes: r['notes'] as String? ?? '', attentionLevel: (r['attention_level'] as int?) ?? 0, photoPath: r['photo_path'] as String? ?? '')).toList();
   }
 
