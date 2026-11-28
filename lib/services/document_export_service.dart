@@ -1,0 +1,61 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:file_picker/file_picker.dart';
+
+import '../models/orientation_models.dart';
+
+class DocumentExportService {
+  Future<Uri?> exportStudentDocx(Student student) => _save('ficha_${_safe(student.name)}.docx', _docx(student));
+  Future<Uri?> exportStudentOdt(Student student) => _save('ficha_${_safe(student.name)}.odt', _odt(student));
+  Future<Uri?> exportStudentXlsx(Student student) => _save('ficha_${_safe(student.name)}.xlsx', _xlsx(student));
+
+  Uint8List _docx(Student student) {
+    final archive = Archive();
+    archive.addFile(_archiveFile('[Content_Types].xml', _bytes('''<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>)));
+    archive.addFile(_archiveFile('_rels/.rels', _bytes('''<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>)));
+    archive.addFile(_archiveFile('word/document.xml', _bytes(_wordDocument(student))));
+    return Uint8List.fromList(ZipEncoder().encode(archive));
+  }
+
+  String _wordDocument(Student student) {
+    final paragraphs = <String>[
+      'Ficha de alumno',
+      'ID persona: ${student.id}',
+      'Nombre: ${student.name}',
+      'Curso / grupo: ${student.course}',
+      'Fecha de nacimiento: ${student.birthDate}',
+      'Observaciones: ${student.notes}',
+    ];
+    final body = paragraphs.map((text) => '<w:p><w:r><w:t xml:space="preserve">${_xml(text)}</w:t></w:r></w:p>').join();
+    return '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>$body<w:sectPr/></w:body></w:document>';
+  }
+
+  Uint8List _odt(Student student) {
+    final archive = Archive();
+    archive.addFile(_archiveFile('mimetype', _bytes('application/vnd.oasis.opendocument.text')));
+    archive.addFile(_archiveFile('content.xml', _bytes('''<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text>${["Ficha de alumno", "ID persona: ${student.id}", "Nombre: ${student.name}", "Curso / grupo: ${student.course}", "Fecha de nacimiento: ${student.birthDate}", "Observaciones: ${student.notes}"].map((text) => '<text:p>${_xml(text)}</text:p>').join()}</office:text></office:body></office:document-content>)));
+    archive.addFile(_archiveFile('META-INF/manifest.xml', _bytes('''<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>)));
+    return Uint8List.fromList(ZipEncoder().encode(archive));
+  }
+
+  Uint8List _xlsx(Student student) {
+    final archive = Archive();
+    archive.addFile(_archiveFile('[Content_Types].xml', _bytes('''<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>)));
+    archive.addFile(_archiveFile('_rels/.rels', _bytes('''<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>)));
+    archive.addFile(_archiveFile('xl/workbook.xml', _bytes('''<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Ficha" sheetId="1" r:id="rId1"/></sheets></workbook>)));
+    archive.addFile(_archiveFile('xl/_rels/workbook.xml.rels', _bytes('''<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>)));
+    final rows = [('ID persona', student.id), ('Nombre', student.name), ('Curso / grupo', student.course), ('Fecha de nacimiento', student.birthDate), ('Observaciones', student.notes)];
+    final sheet = rows.asMap().entries.map((entry) => '<row r="${entry.key + 1}"><c r="A${entry.key + 1}" t="inlineStr"><is><t>${_xml(entry.value.$1)}</t></is></c><c r="B${entry.key + 1}" t="inlineStr"><is><t>${_xml(entry.value.$2)}</t></is></c></row>').join();
+    archive.addFile(_archiveFile('xl/worksheets/sheet1.xml', _bytes('<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheet</sheetData></worksheet>')));
+    return Uint8List.fromList(ZipEncoder().encode(archive));
+  }
+
+  ArchiveFile _archiveFile(String name, Uint8List bytes) => ArchiveFile(name, bytes.length, bytes);
+
+  Future<Uri?> _save(String name, Uint8List bytes) => FilePicker.saveFile(fileName: name, bytes: bytes);
+  Uint8List _bytes(String value) => Uint8List.fromList(utf8.encode(value));
+  String _xml(String value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+  String _safe(String value) => value.trim().replaceAll(RegExp(r'[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+'), '_').toLowerCase();
+}

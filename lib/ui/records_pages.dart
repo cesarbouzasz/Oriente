@@ -7,6 +7,7 @@ import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
 import '../models/orientation_models.dart';
 import '../services/document_import_service.dart';
+import '../services/document_export_service.dart';
 
 class RecordsPage extends StatefulWidget {
   const RecordsPage({required this.database, super.key});
@@ -17,6 +18,7 @@ class RecordsPage extends StatefulWidget {
 class _RecordsPageState extends State<RecordsPage> {
   late final _repo = OrientationRepository(widget.database);
   final _importer = DocumentImportService();
+  final _exporter = DocumentExportService();
   String _query = '';
 
   Future<String> _pickPhoto() async {
@@ -155,11 +157,18 @@ class _RecordsPageState extends State<RecordsPage> {
     if (ok) { _repo.deleteStudent(item.id); if (mounted) setState(() {}); }
   }
 
+  Future<void> _exportStudent(Student item, String format) async {
+    if (format == 'docx') await _exporter.exportStudentDocx(item);
+    if (format == 'odt') await _exporter.exportStudentOdt(item);
+    if (format == 'xlsx') await _exporter.exportStudentXlsx(item);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ficha exportada en $format.')));
+  }
+
   Widget _studentTile(Student item) {
     final docs = _repo.documentVersions(item.id);
     return Card(child: ExpansionTile(
       leading: _photoAvatar(item.photoPath, Icons.person),
-      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
+      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), PopupMenuButton<String>(onSelected: (value) => _exportStudent(item, value), itemBuilder: (context) => const [PopupMenuItem(value: 'docx', child: Text('Exportar DOCX')), PopupMenuItem(value: 'odt', child: Text('Exportar ODT')), PopupMenuItem(value: 'xlsx', child: Text('Exportar XLSX'))]), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
       title: Text(item.name),
       subtitle: Text('ID persona: ${item.id}\n${item.course}\n${item.notes}', maxLines: 5, overflow: TextOverflow.ellipsis),
       children: [

@@ -1,0 +1,30 @@
+BARRA DE MENÚ SUPERIOR
+======================
+
+Sustituye:
+  lib/ui/dashboard_page.dart
+
+La ventana principal incorpora una barra de menú superior con:
+  Archivo
+    Panel de atención
+    Centros y fichas
+  Evaluación
+    Vista general
+    Pruebas psicopedagógicas
+    Informes
+    Dictámenes
+  Coordinación
+    Tutorías
+    Familias
+    Servicios externos
+  Personas
+    Centros y fichas
+    Alumnos
+    Profesionales
+  Configuración
+    Tipos de sesión
+    Diseño y seguridad
+  Bloquear sesión
+
+Haz commit y push. Después espera una nueva ejecución de GitHub Actions antes
+de descargar el nuevo artifact Windows.
