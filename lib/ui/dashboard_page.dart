@@ -257,6 +257,7 @@ class _OverviewPageState extends State<_OverviewPage> {
 
   Future<void> _exportIcs() async {
     await FilePicker.saveFile(fileName: 'agenda_cercano_oriente.ics', bytes: Uint8List.fromList(_ics.exportEvents(_appointments)));
+    _repository.logAudit(eventType: 'calendar_exported', entityType: 'agenda', details: 'Eventos exportados: ${_appointments.length}');
   }
 
   Future<void> _importIcs() async {
@@ -272,6 +273,7 @@ class _OverviewPageState extends State<_OverviewPage> {
       _repository.createAppointment(title: event.title, date: event.date, end: event.end, status: event.status, notes: event.notes);
       await LocalReminderService.instance.scheduleForAppointment(event);
     }
+    _repository.logAudit(eventType: 'calendar_imported', entityType: 'agenda', details: 'Eventos importados: ${result.events.length}; duplicados detectados: ${result.duplicates.length}');
     _reload();
   }
 
