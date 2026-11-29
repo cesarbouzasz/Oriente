@@ -149,6 +149,21 @@ class _RecordsPageState extends State<RecordsPage> {
     name.dispose(); role.dispose();
   }
 
+  Future<void> _editProfessional(Professional item) async {
+    final name = TextEditingController(text: item.name);
+    final role = TextEditingController(text: item.role);
+    final notes = TextEditingController(text: item.notes);
+    var attention = item.attentionLevel;
+    final ok = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Editar ficha de profesional'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre')), TextField(controller: role, decoration: const InputDecoration(labelText: 'Cargo, especialidad y contacto')), TextField(controller: notes, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Notas y seguimiento', alignLabelWithHint: true)), DropdownButtonFormField<int>(value: attention, decoration: const InputDecoration(labelText: 'Nivel de atención'), items: const [DropdownMenuItem(value: 0, child: Text('Verde · ordinario')), DropdownMenuItem(value: 1, child: Text('Ámbar · atención')), DropdownMenuItem(value: 2, child: Text('Rojo · prioridad'))], onChanged: (value) { if (value != null) setDialog(() => attention = value); })])), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))]))) ?? false;
+    if (ok && name.text.trim().isNotEmpty) { _repo.updateProfessional(Professional(id: item.id, name: name.text, centerId: item.centerId, role: role.text, notes: notes.text, attentionLevel: attention)); if (mounted) setState(() {}); }
+    name.dispose(); role.dispose(); notes.dispose();
+  }
+
+  Future<void> _deleteProfessional(Professional item) async {
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Eliminar profesional'), content: Text('¿Eliminar la ficha de “${item.name}”?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Eliminar'))])) ?? false;
+    if (ok) { _repo.deleteProfessional(item.id); if (mounted) setState(() {}); }
+  }
+
   Widget _photoAvatar(String? path, IconData fallback) {
     if (path == null || path.isEmpty) return CircleAvatar(child: Icon(fallback));
     return FutureBuilder<File>(future: _storage.resolve(path), builder: (context, snapshot) {
@@ -230,7 +245,7 @@ class _RecordsPageState extends State<RecordsPage> {
       ...students.map(_studentTile),
       const Divider(), Text('Profesionales', style: Theme.of(context).textTheme.titleLarge),
       if (professionals.isEmpty) const ListTile(title: Text('Todavía no hay profesionales registrados.')),
-      ...professionals.map((item) => ListTile(leading: const Icon(Icons.badge), title: Text(item.name), subtitle: Text(item.role))),
+      ...professionals.map((item) => ListTile(leading: Row(mainAxisSize: MainAxisSize.min, children: [_AttentionDot(level: item.attentionLevel), const SizedBox(width: 8), const Icon(Icons.badge)]), title: Text(item.name), subtitle: Text('${item.role}${item.notes.isEmpty ? '' : '\n${item.notes}'}'), isThreeLine: item.notes.isNotEmpty, onTap: () => _editProfessional(item), trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editProfessional(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), IconButton(onPressed: () => _deleteProfessional(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')])))
     ]));
   }
 }
