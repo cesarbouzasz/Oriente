@@ -220,8 +220,23 @@ class _RecordsPageState extends State<RecordsPage> {
       }
     }
     if (!mounted) return;
-    await showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(title), content: Text('Documento vinculado a esta ficha.\nTipo: ${doc['document_type']}\nEstado: ${doc['status']}\nVersión: ${doc['version']}\nRuta: ${storedPath.isEmpty ? 'pendiente de exportación' : storedPath}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
+    final status = doc['status'] as String? ?? 'draft';
+    final actions = <Widget>[TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))];
+    final next = {'draft': 'in_review', 'in_review': 'validated', 'validated': 'final', 'final': 'archived'}[status];
+    if (next != null) actions.insert(0, FilledButton(onPressed: () async { Navigator.pop(context); await _transitionDocument(doc, next); }, child: Text(_documentStatusLabel(next))));
+    await showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(title), content: Text('Documento vinculado a esta ficha.\nTipo: ${doc['document_type']}\nEstado: ${_documentStatusLabel(status)}\nVersión: ${doc['version']}\nRuta: ${storedPath.isEmpty ? 'pendiente de exportación' : storedPath}'), actions: actions));
   }
+
+  Future<void> _transitionDocument(Map<String, Object?> doc, String status) async {
+    try {
+      _repo.transitionDocumentStatus(id: doc['id'] as String, status: status, reviewedBy: 'Orientador local');
+      if (mounted) { setState(() {}); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Documento actualizado a ${_documentStatusLabel(status)}.'))); }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo cambiar el estado: $error')));
+    }
+  }
+
+  String _documentStatusLabel(String status) => {'draft': 'Borrador', 'in_review': 'En revisión', 'validated': 'Validado', 'final': 'Final', 'signed': 'Firmado', 'archived': 'Archivado'}[status] ?? status;
 
   Future<void> _editStudent(Student item) async {
     final name = TextEditingController(text: item.name);
@@ -256,7 +271,7 @@ class _RecordsPageState extends State<RecordsPage> {
       children: [
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: Text('Informes y documentos vinculados', style: Theme.of(context).textTheme.titleMedium))),
         if (docs.isEmpty) const ListTile(dense: true, title: Text('No hay informes vinculados todavía.')),
-        ...docs.map((doc) => ListTile(dense: true, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['document_type']} · ${doc['status']} · v${doc['version']}'), onTap: () => _showDocument(doc))),
+        ...docs.map((doc) => ListTile(dense: true, leading: const Icon(Icons.link), title: Text(doc['title'] as String), subtitle: Text('${doc['document_type']} · ${_documentStatusLabel(doc['status'] as String? ?? 'draft')} · v${doc['version']}'), onTap: () => _showDocument(doc))),
       ],
     ));
   }
