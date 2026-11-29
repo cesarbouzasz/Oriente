@@ -44,8 +44,8 @@ class OrientationRepository {
   void updateStudent(Student student) => _db.execute('UPDATE students SET group_id = ?, name = ?, birth_date = ?, course = ?, notes = ?, attention_level = ?, photo_path = ? WHERE id = ?', [student.groupId, student.name.trim(), student.birthDate, student.course, student.notes, student.attentionLevel.clamp(0, 2), student.photoPath, student.id]);
   void deleteStudent(String id) => _db.execute('DELETE FROM students WHERE id = ?', [id]);
 
-  List<Professional> professionals({String query = ''}) {
-    final rows = _db.select('SELECT id, name, center_id, role, notes, attention_level FROM professionals WHERE name LIKE ? COLLATE NOCASE ORDER BY name LIMIT 200', ['%$query%']);
+  List<Professional> professionals({String query = '', String? centerId, int? attentionLevel}) {
+    final rows = _db.select('SELECT id, name, center_id, role, notes, attention_level FROM professionals WHERE (name LIKE ? OR role LIKE ? OR notes LIKE ?) COLLATE NOCASE AND (? IS NULL OR center_id = ?) AND (? IS NULL OR attention_level = ?) ORDER BY name LIMIT 200', ['%$query%', '%$query%', '%$query%', centerId, centerId, attentionLevel, attentionLevel]);
     return rows.map((r) => Professional(id: r['id'] as String, name: r['name'] as String, centerId: r['center_id'] as String, role: r['role'] as String, notes: r['notes'] as String? ?? '', attentionLevel: (r['attention_level'] as int?) ?? 0)).toList();
   }
 

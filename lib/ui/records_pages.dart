@@ -279,7 +279,7 @@ class _RecordsPageState extends State<RecordsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final students = _repo.students(query: _query, centerId: _centerFilter, groupId: _groupFilter, attentionLevel: _attentionFilter); final professionals = _repo.professionals(query: _query); final centers = _repo.centers(query: _query);
+    final students = _repo.students(query: _query, centerId: _centerFilter, groupId: _groupFilter, attentionLevel: _attentionFilter); final professionals = _repo.professionals(query: _query, centerId: _centerFilter, attentionLevel: _attentionFilter); final centers = _repo.centers(query: _query);
     return Scaffold(appBar: AppBar(title: const Text('Fichas y personas'), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))), body: ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [Expanded(child: Text('Centros y fichas', style: Theme.of(context).textTheme.headlineSmall)), OutlinedButton.icon(onPressed: _addCenter, icon: const Icon(Icons.add_business), label: const Text('Centro'))]),
       const SizedBox(height: 8),
