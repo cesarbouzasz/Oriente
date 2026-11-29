@@ -143,10 +143,11 @@ class _RecordsPageState extends State<RecordsPage> {
 
   Future<void> _addProfessional() async {
     if (_repo.centers().isEmpty) { await _addCenter(); if (!mounted || _repo.centers().isEmpty) return; }
-    final name = TextEditingController(); final role = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Ficha de profesional'), content: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre')), TextField(controller: role, decoration: const InputDecoration(labelText: 'Cargo, especialidad y contacto'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))])) ?? false;
-    if (ok && name.text.trim().isNotEmpty) { _repo.createProfessional(name: name.text, centerId: _repo.centers().first['id'] as String, role: role.text); setState(() {}); }
-    name.dispose(); role.dispose();
+    final name = TextEditingController(); final role = TextEditingController(); final notes = TextEditingController();
+    var attention = 0;
+    final ok = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Ficha de profesional'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre y apellidos *')), TextField(controller: role, decoration: const InputDecoration(labelText: 'Cargo, especialidad y contacto')), TextField(controller: notes, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Notas, disponibilidad y seguimiento', alignLabelWithHint: true)), DropdownButtonFormField<int>(value: attention, decoration: const InputDecoration(labelText: 'Nivel de atención'), items: const [DropdownMenuItem(value: 0, child: Text('Verde · ordinario')), DropdownMenuItem(value: 1, child: Text('Ámbar · atención')), DropdownMenuItem(value: 2, child: Text('Rojo · prioridad'))], onChanged: (value) { if (value != null) setDialog(() => attention = value); })])), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))]))) ?? false;
+    if (ok && name.text.trim().isNotEmpty) { _repo.createProfessional(name: name.text, centerId: _repo.centers().first['id'] as String, role: role.text, notes: notes.text, attentionLevel: attention); if (mounted) setState(() {}); }
+    name.dispose(); role.dispose(); notes.dispose();
   }
 
   Future<void> _editProfessional(Professional item) async {
