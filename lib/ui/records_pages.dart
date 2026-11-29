@@ -189,7 +189,21 @@ class _RecordsPageState extends State<RecordsPage> {
     });
   }
 
-  Future<void> _showDocument(Map<String, Object?> doc) => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(doc['title'] as String), content: Text('Documento vinculado a esta ficha.\nTipo: ${doc['document_type']}\nEstado: ${doc['status']}\nVersión: ${doc['version']}\nRuta: ${doc['file_path'] ?? 'pendiente de exportación'}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
+  Future<void> _showDocument(Map<String, Object?> doc) async {
+    final title = doc['title'] as String? ?? 'Documento';
+    final storedPath = doc['file_path'] as String? ?? '';
+    final extension = title.split('.').last.toLowerCase();
+    if (storedPath.isNotEmpty && (extension == 'xlsx' || extension == 'ods' || extension == 'csv')) {
+      final file = await _storage.resolve(storedPath);
+      if (await file.exists()) {
+        final rows = await _importer.spreadsheetRows(Uint8List.fromList(await file.readAsBytes()), title);
+        await _previewSpreadsheet(rows, title);
+        return;
+      }
+    }
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text(title), content: Text('Documento vinculado a esta ficha.\nTipo: ${doc['document_type']}\nEstado: ${doc['status']}\nVersión: ${doc['version']}\nRuta: ${storedPath.isEmpty ? 'pendiente de exportación' : storedPath}'), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
+  }
 
   Future<void> _editStudent(Student item) async {
     final name = TextEditingController(text: item.name);
