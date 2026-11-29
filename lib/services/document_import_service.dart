@@ -7,6 +7,8 @@ import 'package:xml/xml.dart';
 import '../models/orientation_models.dart';
 
 class DocumentImportService {
+  TemplateReviewDraft reviewText(String text, String sourceFormat) => TemplateReviewDraft(fields: _proposals(text), sourceFormat: sourceFormat, sourceText: text, templateFormat: 'ficha_alumno');
+
   Future<List<List<String>>> spreadsheetRows(Uint8List bytes, String fileName) async {
     final extension = fileName.split('.').last.toLowerCase();
     if (extension == 'csv') {

@@ -46,6 +46,17 @@ class _RecordsPageState extends State<RecordsPage> {
     return accepted;
   }
 
+  Future<String?> _mapSpreadsheet(List<List<String>> rows) async {
+    if (rows.length < 2 || rows.first.isEmpty) return null;
+    final headers = rows.first;
+    final values = rows[1];
+    final labels = <String, String>{'name': 'Nombre y apellidos', 'birthDate': 'Fecha de nacimiento', 'course': 'Curso / grupo', 'guardians': 'Tutores legales', 'needs': 'Necesidades o motivo de atención', 'notes': 'Observaciones'};
+    final selected = <String, int?>{for (final key in labels.keys) key: null};
+    final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Mapear columnas'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: labels.entries.map((entry) => DropdownButtonFormField<int>(value: selected[entry.key] ?? -1, decoration: InputDecoration(labelText: entry.value), items: [const DropdownMenuItem(value: -1, child: Text('Sin asignar')), ...List.generate(headers.length, (index) => DropdownMenuItem(value: index, child: Text(headers[index].isEmpty ? 'Columna ${index + 1}' : headers[index])))], onChanged: (value) => setDialog(() => selected[entry.key] = value == null || value < 0 ? null : value))).toList())), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Usar detección automática')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Aplicar mapeo'))]))) ?? false;
+    if (!accepted) return null;
+    return labels.keys.where((key) => selected[key] != null && selected[key]! < values.length).map((key) => '${labels[key]}: ${values[selected[key]!] }').join('\n');
+  }
+
   Future<void> _importDocument() async {
     final students = _repo.students();
     if (students.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Crea primero una ficha de alumno.'))); return; }
@@ -58,8 +69,11 @@ class _RecordsPageState extends State<RecordsPage> {
       try {
       final documentBytes = Uint8List.fromList(await storedDocument.readAsBytes());
       final extension = file.name.split('.').last.toLowerCase();
-      if ((extension == 'xlsx' || extension == 'ods' || extension == 'csv') && !await _previewSpreadsheet(await _importer.spreadsheetRows(documentBytes, file.name), file.name)) return;
-      final draft = await _importer.extract(documentBytes, file.name);
+      final spreadsheet = extension == 'xlsx' || extension == 'ods' || extension == 'csv';
+      final rows = spreadsheet ? await _importer.spreadsheetRows(documentBytes, file.name) : const <List<String>>[];
+      if (spreadsheet && !await _previewSpreadsheet(rows, file.name)) return;
+      final mapped = spreadsheet ? await _mapSpreadsheet(rows) : null;
+      final draft = mapped == null || mapped.trim().isEmpty ? await _importer.extract(documentBytes, file.name) : _importer.reviewText(mapped, extension);
       if (!mounted) return;
       String studentId = students.first.id;
       final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Revisión de importación'), content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [DropdownButtonFormField<String>(value: studentId, decoration: const InputDecoration(labelText: 'Ficha que se cubrirá'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text('${item.name} · ${item.id.substring(0, 8)}'))).toList(), onChanged: (value) { if (value != null) setDialog(() => studentId = value); }), Text('Formato: ${draft.sourceFormat}. Revisa los datos antes de guardarlos.', style: Theme.of(context).textTheme.bodySmall), ...draft.fields.map((field) => ListTile(dense: true, leading: Icon(field.confidence >= .75 ? Icons.check_circle : Icons.help_outline, color: field.confidence >= .75 ? Colors.green : Colors.orange), title: Text(field.label), subtitle: Text('${field.value}\nConfianza: ${(field.confidence * 100).round()}% · ${field.origin}')))]))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar revisado'))]))) ?? false;
