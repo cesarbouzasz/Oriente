@@ -7,6 +7,39 @@ import 'package:xml/xml.dart';
 import '../models/orientation_models.dart';
 
 class DocumentImportService {
+  Future<List<List<String>>> spreadsheetRows(Uint8List bytes, String fileName) async {
+    final extension = fileName.split('.').last.toLowerCase();
+    if (extension == 'csv') {
+      return utf8.decode(bytes, allowMalformed: true).split(RegExp(r'\r?\n')).where((line) => line.trim().isNotEmpty).map((line) => line.split(',').map((cell) => cell.trim()).toList()).toList();
+    }
+    if (extension == 'ods') {
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final content = archive.files.where((item) => item.name == 'content.xml').firstOrNull;
+      if (content == null) throw FormatException('El archivo ODS no contiene content.xml.');
+      final document = XmlDocument.parse(utf8.decode(content.content as List<int>, allowMalformed: true));
+      return document.descendants.whereType<XmlElement>().where((node) => node.name.local == 'table-row').map((row) => row.children.whereType<XmlElement>().where((node) => node.name.local == 'table-cell').map((cell) => cell.descendants.whereType<XmlText>().map((text) => text.value.trim()).where((value) => value.isNotEmpty).join(' ')).toList()).where((row) => row.isNotEmpty).toList();
+    }
+    if (extension != 'xlsx') throw UnsupportedError('La vista de hoja integrada admite XLSX, ODS y CSV.');
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final sharedFile = archive.files.where((item) => item.name == 'xl/sharedStrings.xml').firstOrNull;
+    final shared = sharedFile == null ? <String>[] : XmlDocument.parse(utf8.decode(sharedFile.content as List<int>, allowMalformed: true)).descendants.whereType<XmlElement>().where((node) => node.name.local == 'si').map((node) => node.descendants.whereType<XmlText>().map((text) => text.value).join()).toList();
+    final result = <List<String>>[];
+    for (final sheetFile in archive.files.where((item) => item.name.startsWith('xl/worksheets/') && item.name.endsWith('.xml'))) {
+      final document = XmlDocument.parse(utf8.decode(sheetFile.content as List<int>, allowMalformed: true));
+      for (final row in document.descendants.whereType<XmlElement>().where((node) => node.name.local == 'row')) {
+        final cells = row.children.whereType<XmlElement>().where((node) => node.name.local == 'c').map((cell) {
+          final type = cell.getAttribute('t');
+          final inline = cell.descendants.whereType<XmlElement>().where((node) => node.name.local == 't').firstOrNull?.innerText ?? '';
+          final value = cell.descendants.whereType<XmlElement>().where((node) => node.name.local == 'v').firstOrNull?.innerText ?? '';
+          if (type == 's' && int.tryParse(value) != null && int.parse(value) < shared.length) return shared[int.parse(value)];
+          return inline.isNotEmpty ? inline : value;
+        }).toList();
+        if (cells.isNotEmpty) result.add(cells);
+      }
+    }
+    return result;
+  }
+
   Future<TemplateReviewDraft> extract(Uint8List bytes, String fileName) async {
     final extension = fileName.split('.').last.toLowerCase();
     String text;
@@ -20,6 +53,9 @@ class DocumentImportService {
       case 'xlsx':
         text = _xlsxText(bytes);
         break;
+      case 'ods':
+        text = (await spreadsheetRows(bytes, fileName)).expand((row) => row).join(' | ');
+        break;
       case 'txt':
       case 'md':
       case 'csv':
@@ -28,7 +64,7 @@ class DocumentImportService {
       case 'pdf':
         throw UnsupportedError('La extracción de texto PDF requiere un motor PDF nativo. Puedes importar el PDF como documento y revisar sus datos manualmente.');
       default:
-        throw UnsupportedError('Formato .$extension no compatible. Usa DOCX, ODT, XLSX, PDF, TXT, MD o CSV.');
+        throw UnsupportedError('Formato .$extension no compatible. Usa DOCX, ODT, XLSX, ODS, PDF, TXT, MD o CSV.');
     }
     return TemplateReviewDraft(fields: _proposals(text), sourceFormat: extension, sourceText: text, templateFormat: 'ficha_alumno');
   }
@@ -56,8 +92,9 @@ class DocumentImportService {
       for (final cell in document.descendants.whereType<XmlElement>().where((node) => node.name.local == 'c')) {
         final type = cell.getAttribute('t');
         final value = cell.descendants.whereType<XmlElement>().where((node) => node.name.local == 'v').firstOrNull?.innerText ?? '';
-        if (value.isEmpty) continue;
-        values.add(type == 's' && int.tryParse(value) != null && int.parse(value) < shared.length ? shared[int.parse(value)] : value);
+        final inline = cell.descendants.whereType<XmlElement>().where((node) => node.name.local == 't').firstOrNull?.innerText ?? '';
+        if (value.isEmpty && inline.isEmpty) continue;
+        values.add(type == 's' && int.tryParse(value) != null && int.parse(value) < shared.length ? shared[int.parse(value)] : (inline.isNotEmpty ? inline : value));
       }
     }
     return values.join(' | ');

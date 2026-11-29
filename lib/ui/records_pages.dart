@@ -34,17 +34,32 @@ class _RecordsPageState extends State<RecordsPage> {
     return _storage.relativePath(stored.path);
   }
 
+  Future<bool> _previewSpreadsheet(List<List<String>> rows, String fileName) async {
+    if (!mounted) return false;
+    if (rows.isEmpty) {
+      return await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: Text('Vista previa · $fileName'), content: const Text('No se han encontrado filas legibles.'), actions: [FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continuar'))])) ?? false;
+    }
+    var columns = 0;
+    for (final row in rows.take(50)) { if (row.length > columns) columns = row.length; }
+    final visibleRows = rows.take(50).toList();
+    final accepted = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: Text('Vista previa · $fileName'), content: SizedBox(width: 850, height: 480, child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: SingleChildScrollView(child: DataTable(columns: List.generate(columns, (index) => DataColumn(label: Text('Columna ${index + 1}'))), rows: visibleRows.map((row) => DataRow(cells: List.generate(columns, (index) => DataCell(Text(index < row.length ? row[index] : ''))))).toList())))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continuar con la revisión'))])) ?? false;
+    return accepted;
+  }
+
   Future<void> _importDocument() async {
     final students = _repo.students();
     if (students.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Crea primero una ficha de alumno.'))); return; }
-    final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['docx', 'odt', 'xlsx', 'pdf', 'txt', 'md', 'csv']);
+    final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['docx', 'odt', 'xlsx', 'ods', 'pdf', 'txt', 'md', 'csv']);
     if (selected == null || selected.isEmpty || !mounted) return;
       final file = selected.single;
       final path = file.path;
       if (path == null) return;
       final storedDocument = await _storage.copyInto(path, 'documentos');
       try {
-      final draft = await _importer.extract(Uint8List.fromList(await storedDocument.readAsBytes()), file.name);
+      final documentBytes = Uint8List.fromList(await storedDocument.readAsBytes());
+      final extension = file.name.split('.').last.toLowerCase();
+      if ((extension == 'xlsx' || extension == 'ods' || extension == 'csv') && !await _previewSpreadsheet(await _importer.spreadsheetRows(documentBytes, file.name), file.name)) return;
+      final draft = await _importer.extract(documentBytes, file.name);
       if (!mounted) return;
       String studentId = students.first.id;
       final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Revisión de importación'), content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [DropdownButtonFormField<String>(value: studentId, decoration: const InputDecoration(labelText: 'Ficha que se cubrirá'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text('${item.name} · ${item.id.substring(0, 8)}'))).toList(), onChanged: (value) { if (value != null) setDialog(() => studentId = value); }), Text('Formato: ${draft.sourceFormat}. Revisa los datos antes de guardarlos.', style: Theme.of(context).textTheme.bodySmall), ...draft.fields.map((field) => ListTile(dense: true, leading: Icon(field.confidence >= .75 ? Icons.check_circle : Icons.help_outline, color: field.confidence >= .75 ? Colors.green : Colors.orange), title: Text(field.label), subtitle: Text('${field.value}\nConfianza: ${(field.confidence * 100).round()}% · ${field.origin}')))]))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar revisado'))]))) ?? false;
