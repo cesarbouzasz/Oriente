@@ -209,6 +209,8 @@ class _RecordsPageState extends State<RecordsPage> {
     if (format == 'docx') await _exporter.exportStudentDocx(item);
     if (format == 'odt') await _exporter.exportStudentOdt(item);
     if (format == 'xlsx') await _exporter.exportStudentXlsx(item);
+    if (format == 'ods') await _exporter.exportStudentOds(item);
+    if (format == 'csv') await _exporter.exportStudentCsv(item);
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ficha exportada en $format.')));
   }
 
@@ -216,7 +218,7 @@ class _RecordsPageState extends State<RecordsPage> {
     final docs = _repo.documentVersions(item.id);
     return Card(child: ExpansionTile(
       leading: Row(mainAxisSize: MainAxisSize.min, children: [_AttentionDot(level: item.attentionLevel), const SizedBox(width: 6), _photoAvatar(item.photoPath, Icons.person)]),
-      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), PopupMenuButton<String>(onSelected: (value) => _exportStudent(item, value), itemBuilder: (context) => const [PopupMenuItem(value: 'docx', child: Text('Exportar DOCX')), PopupMenuItem(value: 'odt', child: Text('Exportar ODT')), PopupMenuItem(value: 'xlsx', child: Text('Exportar XLSX'))]), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
+      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), PopupMenuButton<String>(onSelected: (value) => _exportStudent(item, value), itemBuilder: (context) => const [PopupMenuItem(value: 'docx', child: Text('Exportar DOCX')), PopupMenuItem(value: 'odt', child: Text('Exportar ODT')), PopupMenuItem(value: 'xlsx', child: Text('Exportar XLSX')), PopupMenuItem(value: 'ods', child: Text('Exportar ODS')), PopupMenuItem(value: 'csv', child: Text('Exportar CSV'))]), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
       title: Text(item.name),
       subtitle: Text('ID persona: ${item.id}\n${item.course}\n${item.notes}', maxLines: 5, overflow: TextOverflow.ellipsis),
       children: [

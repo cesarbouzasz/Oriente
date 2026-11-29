@@ -10,6 +10,8 @@ class DocumentExportService {
   Future<Uri?> exportStudentDocx(Student student) => _save('ficha_${_safe(student.name)}.docx', _docx(student));
   Future<Uri?> exportStudentOdt(Student student) => _save('ficha_${_safe(student.name)}.odt', _odt(student));
   Future<Uri?> exportStudentXlsx(Student student) => _save('ficha_${_safe(student.name)}.xlsx', _xlsx(student));
+  Future<Uri?> exportStudentOds(Student student) => _save('ficha_${_safe(student.name)}.ods', _ods(student));
+  Future<Uri?> exportStudentCsv(Student student) => _save('ficha_${_safe(student.name)}.csv', _csv(student));
 
   Uint8List _docx(Student student) {
     final archive = Archive();
@@ -69,6 +71,30 @@ class DocumentExportService {
     archive.addFile(_file('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sheetRows</sheetData></worksheet>'));
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
+
+  Uint8List _ods(Student student) {
+    final archive = Archive();
+    final rows = _rows(student).map((row) => '<table:table-row><table:table-cell office:value-type="string"><text:p>${_xml(row[0])}</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>${_xml(row[1])}</text:p></table:table-cell></table:table-row>').join();
+    archive.addFile(_file('mimetype', 'application/vnd.oasis.opendocument.spreadsheet'));
+    archive.addFile(_file('content.xml', '<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="Ficha"><table:table-row><table:table-cell office:value-type="string"><text:p>Campo</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Valor</text:p></table:table-cell></table:table-row>$rows</table:table></office:spreadsheet></office:body></office:document-content>'));
+    archive.addFile(_file('META-INF/manifest.xml', '<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>'));
+    return Uint8List.fromList(ZipEncoder().encode(archive));
+  }
+
+  Uint8List _csv(Student student) {
+    final content = <String>['Campo,Valor', ..._rows(student).map((row) => '${_csvValue(row[0])},${_csvValue(row[1])}')].join('\r\n');
+    return Uint8List.fromList(utf8.encode('\uFEFF$content\r\n'));
+  }
+
+  List<List<String>> _rows(Student student) => [
+        ['ID persona', student.id],
+        ['Nombre', student.name],
+        ['Curso / grupo', student.course],
+        ['Fecha de nacimiento', student.birthDate],
+        ['Observaciones', student.notes],
+      ];
+
+  String _csvValue(String value) => '"${value.replaceAll('"', '""')}"';
 
   ArchiveFile _file(String name, String value) {
     final bytes = Uint8List.fromList(utf8.encode(value));
