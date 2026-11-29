@@ -9,6 +9,7 @@ import '../models/orientation_models.dart';
 import '../services/document_import_service.dart';
 import '../services/document_export_service.dart';
 import '../services/portable_storage_service.dart';
+import 'student_case_page.dart';
 
 class RecordsPage extends StatefulWidget {
   const RecordsPage({required this.database, super.key});
@@ -261,11 +262,15 @@ class _RecordsPageState extends State<RecordsPage> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ficha exportada en $format.')));
   }
 
+  void _openStudentCase(Student item) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentCasePage(database: widget.database, student: item)));
+  }
+
   Widget _studentTile(Student item) {
     final docs = _repo.documentVersions(item.id);
     return Card(child: ExpansionTile(
       leading: Row(mainAxisSize: MainAxisSize.min, children: [_AttentionDot(level: item.attentionLevel), const SizedBox(width: 6), _photoAvatar(item.photoPath, Icons.person)]),
-      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), PopupMenuButton<String>(onSelected: (value) => _exportStudent(item, value), itemBuilder: (context) => const [PopupMenuItem(value: 'docx', child: Text('Exportar DOCX')), PopupMenuItem(value: 'odt', child: Text('Exportar ODT')), PopupMenuItem(value: 'xlsx', child: Text('Exportar XLSX')), PopupMenuItem(value: 'ods', child: Text('Exportar ODS')), PopupMenuItem(value: 'csv', child: Text('Exportar CSV'))]), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
+      trailing: Wrap(spacing: 0, children: [IconButton(onPressed: () => _openStudentCase(item), icon: const Icon(Icons.timeline_outlined), tooltip: 'Historial completo del caso'), IconButton(onPressed: () => _editStudent(item), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'), PopupMenuButton<String>(onSelected: (value) => _exportStudent(item, value), itemBuilder: (context) => const [PopupMenuItem(value: 'docx', child: Text('Exportar DOCX')), PopupMenuItem(value: 'odt', child: Text('Exportar ODT')), PopupMenuItem(value: 'xlsx', child: Text('Exportar XLSX')), PopupMenuItem(value: 'ods', child: Text('Exportar ODS')), PopupMenuItem(value: 'csv', child: Text('Exportar CSV'))]), IconButton(onPressed: () => _deleteStudent(item), icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar')]),
       title: Text(item.name),
       subtitle: Text('ID persona: ${item.id}\n${item.course}\n${item.notes}', maxLines: 5, overflow: TextOverflow.ellipsis),
       children: [
