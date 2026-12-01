@@ -78,7 +78,14 @@ class EducationalTemplateExportService {
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
-  Uint8List _csv(EducationalTemplate template, Map<String, String> values) => Uint8List.fromList(utf8.encode('\uFEFF${['Campo,Valor', ..._rows(template, values).map((row) => '${_csvValue(row.key)},${_csvValue(row.value)}')].join('\r\n')}\r\n')));
+  Uint8List _csv(EducationalTemplate template, Map<String, String> values) {
+    final lines = <String>['Campo,Valor'];
+    for (final row in _rows(template, values)) {
+      lines.add('${_csvValue(row.key)},${_csvValue(row.value)}');
+    }
+    final content = '${lines.join('\r\n')}\r\n';
+    return Uint8List.fromList(utf8.encode('\uFEFF$content'));
+  }
   ArchiveFile _file(String name, String value) { final bytes = Uint8List.fromList(utf8.encode(value)); return ArchiveFile(name, bytes.length, bytes); }
   Future<Uri?> _save(String name, Uint8List bytes) => FilePicker.saveFile(fileName: name, bytes: bytes);
   String _xml(String value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
