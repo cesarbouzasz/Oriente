@@ -12,6 +12,7 @@ import '../services/report_export_service.dart';
 import '../services/pades_signing_service.dart';
 import 'document_version_editor_page.dart';
 import 'document_version_history_page.dart';
+import 'local_document_viewer_page.dart';
 
 class StudentCasePage extends StatefulWidget {
   const StudentCasePage({required this.database, required this.student, super.key});
@@ -73,8 +74,8 @@ class _StudentCasePageState extends State<StudentCasePage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo firmar el PDF: $error')));
     }
   }
-  Future<Map<String, String>?> _form(BuildContext context, String title, List<(String, String)> fields) async {
-    final controllers = {for (final field in fields) field.$1: TextEditingController()};
+  Future<Map<String, String>?> _form(BuildContext context, String title, List<(String, String)> fields, {Map<String, String> initial = const {}}) async {
+    final controllers = {for (final field in fields) field.$1: TextEditingController(text: initial[field.$1] ?? '')};
     final result = await showDialog<Map<String, String>>(context: context, builder: (context) => AlertDialog(title: Text(title), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: fields.map((field) => Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: controllers[field.$1], maxLines: field.$1 == 'notes' || field.$1 == 'description' || field.$1 == 'summary' || field.$1 == 'observation' ? 3 : 1, decoration: InputDecoration(labelText: field.$2)))).toList())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, {for (final entry in controllers.entries) entry.key: entry.value.text.trim()}), child: const Text('Guardar'))]));
     for (final controller in controllers.values) { controller.dispose(); }
     return result;
@@ -150,17 +151,56 @@ class _StudentCasePageState extends State<StudentCasePage> {
     _repo.addGroupIntervention(studentId: widget.student.id, program: data['program']!, attendance: data['attendance']!.isEmpty ? 'presente' : data['attendance']!, observation: data['observation']!, material: data['material']!); setState(() {});
   }
 
+  Future<void> _delete(String type, String id) async {
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Confirmar eliminación'), content: Text('¿Quieres borrar este registro de $type? Esta operación quedará registrada en la auditoría.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Borrar'))])) ?? false;
+    if (!ok) return;
+    switch (type) { case 'actuaciones': _repo.deleteCaseEvent(id); case 'contactos': _repo.deleteLegalContact(id); case 'comunicaciones': _repo.deleteCommunication(id); case 'evaluaciones': _repo.deleteEvaluation(id); case 'protocolos': _repo.deleteProtocol(id); case 'absentismo': _repo.deleteAbsence(id); case 'intervenciones grupales': _repo.deleteGroupIntervention(id); }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _editEntity(String type, Map<String, Object?> row) async {
+    final fields = switch (type) {
+      'actuaciones' => [('title', 'Título'), ('type', 'Tipo'), ('description', 'Descripción')],
+      'contactos' => [('name', 'Nombre'), ('relationship', 'Relación'), ('phone', 'Teléfono'), ('email', 'Correo'), ('legalRole', 'Rol legal'), ('notes', 'Notas')],
+      'comunicaciones' => [('channel', 'Canal'), ('recipient', 'Destinatario'), ('summary', 'Resumen'), ('agreements', 'Acuerdos'), ('status', 'Estado')],
+      'evaluaciones' => [('instrument', 'Instrumento'), ('area', 'Área'), ('directScore', 'Puntuación directa'), ('scaledScore', 'Puntuación escalar'), ('percentile', 'Percentil'), ('notes', 'Notas')],
+      'protocolos' => [('type', 'Protocolo'), ('phase', 'Fase'), ('status', 'Estado'), ('notes', 'Notas')],
+      'absentismo' => [('classification', 'Clasificación'), ('minutes', 'Minutos'), ('notes', 'Notas')],
+      _ => [('program', 'Programa'), ('attendance', 'Asistencia'), ('observation', 'Observación'), ('material', 'Material')],
+    };
+    final initial = <String, String>{};
+    for (final field in fields) {
+      final key = field.$1 == 'legalRole' ? 'legal_role' : field.$1 == 'directScore' ? 'direct_score' : field.$1 == 'scaledScore' ? 'scaled_score' : field.$1;
+      initial[field.$1] = '${row[key] ?? ''}';
+    }
+    final data = await _form(context, 'Editar $type', fields, initial: initial);
+    if (data == null) return;
+    final id = row['id'] as String;
+    switch (type) {
+      case 'actuaciones': _repo.updateCaseEvent(id: id, type: data['type'] ?? '', title: data['title'] ?? '', description: data['description'] ?? '');
+      case 'contactos': _repo.updateLegalContact(id: id, name: data['name'] ?? '', relationship: data['relationship'] ?? '', phone: data['phone'] ?? '', email: data['email'] ?? '', legalRole: data['legalRole'] ?? '', notes: data['notes'] ?? '');
+      case 'comunicaciones': _repo.updateCommunication(id: id, channel: data['channel'] ?? '', recipient: data['recipient'] ?? '', summary: data['summary'] ?? '', agreements: data['agreements'] ?? '', status: data['status'] ?? 'pending');
+      case 'evaluaciones': _repo.updateEvaluation(id: id, instrument: data['instrument'] ?? '', area: data['area'] ?? '', directScore: data['directScore'] ?? '', scaledScore: data['scaledScore'] ?? '', percentile: data['percentile'] ?? '', notes: data['notes'] ?? '');
+      case 'protocolos': _repo.updateProtocol(id: id, type: data['type'] ?? '', phase: data['phase'] ?? '', status: data['status'] ?? '', notes: data['notes'] ?? '');
+      case 'absentismo': _repo.updateAbsence(id: id, classification: data['classification'] ?? '', minutes: int.tryParse(data['minutes'] ?? '') ?? 0, notes: data['notes'] ?? '');
+      case 'intervenciones grupales': _repo.updateGroupIntervention(id: id, program: data['program'] ?? '', attendance: data['attendance'] ?? '', observation: data['observation'] ?? '', material: data['material'] ?? '');
+    }
+    if (mounted) setState(() {});
+  }
+
+  Widget _actions(String type, Map<String, Object?> row) => Wrap(spacing: 0, children: [IconButton(onPressed: () => _editEntity(type, row), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar registro'), IconButton(onPressed: () => _delete(type, row['id'] as String), icon: const Icon(Icons.delete_outline), color: Colors.red, tooltip: 'Borrar registro')]);
+
   @override
   Widget build(BuildContext context) => DefaultTabController(length: 8, child: Scaffold(appBar: AppBar(title: Text(widget.student.name), actions: [IconButton(onPressed: _exportCaseReport, icon: const Icon(Icons.picture_as_pdf), tooltip: 'Generar informe completo PDF'), IconButton(onPressed: _signCaseReport, icon: const Icon(Icons.draw_outlined), tooltip: 'Firmar PDF con certificado PAdES')], bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Línea de tiempo'), Tab(text: 'Contactos'), Tab(text: 'Comunicaciones'), Tab(text: 'Documentos'), Tab(text: 'Evaluación'), Tab(text: 'Protocolos'), Tab(text: 'Absentismo'), Tab(text: 'Grupos')])), body: TabBarView(children: [_timeline(), _contacts(), _communications(), _documents(), _evaluations(), _protocols(), _absences(), _groups()])));
 
   Widget _panel(String title, IconData icon, List<Map<String, Object?>> items, VoidCallback onAdd, Widget Function(Map<String, Object?>) item) => ListView(padding: const EdgeInsets.all(18), children: [Row(children: [Icon(icon), const SizedBox(width: 10), Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800))), FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Añadir'))]), const SizedBox(height: 12), if (items.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay registros.'))) else ...items.map(item)]);
 
-  Widget _timeline() => _panel('Historial completo del caso', Icons.timeline, _repo.caseTimeline(widget.student.id), _addTimeline, (row) => Card(child: ListTile(leading: const Icon(Icons.event_note), title: Text('${row['title']}'), subtitle: Text('${row['event_type']} · ${row['event_date']}\n${row['description']}'))));
-  Widget _contacts() => _panel('Tutores legales y contactos', Icons.family_restroom, _repo.legalContacts(widget.student.id), _addContact, (row) => Card(child: ListTile(leading: const Icon(Icons.person), title: Text('${row['name']} · ${row['relationship']}'), subtitle: Text('${row['phone']}  ${row['email']}\nRol: ${row['legal_role']}\n${row['notes']}'))));
-  Widget _communications() => _panel('Comunicaciones y seguimiento', Icons.forum_outlined, _repo.communications(widget.student.id), _addCommunication, (row) => Card(child: ListTile(leading: const Icon(Icons.contact_phone), title: Text('${row['channel']} · ${row['recipient']}'), subtitle: Text('${row['communication_date']} · Estado: ${row['status']}\n${row['summary']}\nAcuerdos: ${row['agreements']}'))));
-  Widget _documents() => _panel('Versiones de documentos', Icons.folder_copy_outlined, _repo.documentVersions(widget.student.id), _addDocument, (row) => Card(child: ListTile(onTap: () => _advanceDocument(row), leading: const Icon(Icons.description), title: Text('${row['title']} · v${row['version']}'), subtitle: Text('${row['document_type']} · ${row['status']}\n${row['template_community'] == null || row['template_community'] == '' ? '' : 'Plantilla: ${row['template_community']}'}\n${row['sha256'] == null || row['sha256'] == '' ? '' : 'SHA-256: ${(row['sha256'] as String).substring(0, (row['sha256'] as String).length > 16 ? 16 : (row['sha256'] as String).length)}…'}\n${row['file_path']}'), trailing: Wrap(spacing: 2, children: [IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DocumentVersionHistoryPage(database: widget.database, studentId: widget.student.id, version: row))), icon: const Icon(Icons.account_tree_outlined), tooltip: 'Ver historial completo'), if ((row['content_json'] as String? ?? '').isNotEmpty) IconButton(onPressed: () => _editDocument(row), icon: const Icon(Icons.edit_note), tooltip: 'Crear nueva versión'), const Icon(Icons.arrow_forward_ios, size: 16)]))));
-  Widget _evaluations() => _panel('Evaluación psicopedagógica', Icons.analytics_outlined, _repo.evaluations(widget.student.id), _addEvaluation, (row) => Card(child: ListTile(leading: const Icon(Icons.assessment), title: Text('${row['instrument']} · ${row['area']}'), subtitle: Text('Directa: ${row['direct_score']} · Escalar: ${row['scaled_score']} · Percentil: ${row['percentile']}\n${row['notes']}'))));
-  Widget _protocols() => _panel('Protocolos y actuaciones', Icons.shield_outlined, _repo.protocols(widget.student.id), _addProtocol, (row) => Card(child: ListTile(leading: const Icon(Icons.policy), title: Text('${row['protocol_type']} · ${row['phase']}'), subtitle: Text('Estado: ${row['status']}\n${row['notes']}'))));
-  Widget _absences() => _panel('Absentismo', Icons.event_busy, _repo.absences(widget.student.id), _addAbsence, (row) => Card(child: ListTile(leading: const Icon(Icons.warning_amber), title: Text('${row['absence_date']} · ${row['classification']}'), subtitle: Text('${row['minutes']} minutos\n${row['notes']}'))));
-  Widget _groups() => _panel('Intervención grupal', Icons.groups_2_outlined, _repo.groupInterventions(widget.student.id), _addGroup, (row) => Card(child: ListTile(leading: const Icon(Icons.groups), title: Text('${row['program']} · ${row['attendance']}'), subtitle: Text('${row['session_date']}\n${row['observation']}\nMaterial: ${row['material']}'))));
+  Widget _timeline() => _panel('Historial completo del caso', Icons.timeline, _repo.caseTimeline(widget.student.id), _addTimeline, (row) => Card(child: ListTile(leading: const Icon(Icons.event_note), title: Text('${row['title']}'), subtitle: Text('${row['event_type']} · ${row['event_date']}\n${row['description']}'), trailing: _actions('actuaciones', row))));
+  Widget _contacts() => _panel('Tutores legales y contactos', Icons.family_restroom, _repo.legalContacts(widget.student.id), _addContact, (row) => Card(child: ListTile(leading: const Icon(Icons.person), title: Text('${row['name']} · ${row['relationship']}'), subtitle: Text('${row['phone']}  ${row['email']}\nRol: ${row['legal_role']}\n${row['notes']}'), trailing: _actions('contactos', row))));
+  Widget _communications() => _panel('Comunicaciones y seguimiento', Icons.forum_outlined, _repo.communications(widget.student.id), _addCommunication, (row) => Card(child: ListTile(leading: const Icon(Icons.contact_phone), title: Text('${row['channel']} · ${row['recipient']}'), subtitle: Text('${row['communication_date']} · Estado: ${row['status']}\n${row['summary']}\nAcuerdos: ${row['agreements']}'), trailing: _actions('comunicaciones', row))));
+  Widget _documents() => _panel('Versiones de documentos', Icons.folder_copy_outlined, _repo.documentVersions(widget.student.id), _addDocument, (row) => Card(child: ListTile(onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LocalDocumentViewerPage(row: row))), leading: const Icon(Icons.description), title: Text('${row['title']} · v${row['version']}'), subtitle: Text('${row['document_type']} · ${row['status']}\n${row['file_path']}'), trailing: Wrap(spacing: 2, children: [IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DocumentVersionHistoryPage(database: widget.database, studentId: widget.student.id, version: row))), icon: const Icon(Icons.account_tree_outlined), tooltip: 'Ver historial completo'), const Icon(Icons.arrow_forward_ios, size: 16)]))));
+  Widget _evaluations() => _panel('Evaluación psicopedagógica', Icons.analytics_outlined, _repo.evaluations(widget.student.id), _addEvaluation, (row) => Card(child: ListTile(leading: const Icon(Icons.assessment), title: Text('${row['instrument']} · ${row['area']}'), subtitle: Text('Directa: ${row['direct_score']} · Escalar: ${row['scaled_score']} · Percentil: ${row['percentile']}\n${row['notes']}'), trailing: _actions('evaluaciones', row))));
+  Widget _protocols() => _panel('Protocolos y actuaciones', Icons.shield_outlined, _repo.protocols(widget.student.id), _addProtocol, (row) => Card(child: ListTile(leading: const Icon(Icons.policy), title: Text('${row['protocol_type']} · ${row['phase']}'), subtitle: Text('Estado: ${row['status']}\n${row['notes']}'), trailing: _actions('protocolos', row))));
+  Widget _absences() => _panel('Absentismo', Icons.event_busy, _repo.absences(widget.student.id), _addAbsence, (row) => Card(child: ListTile(leading: const Icon(Icons.warning_amber), title: Text('${row['absence_date']} · ${row['classification']}'), subtitle: Text('${row['minutes']} minutos\n${row['notes']}'), trailing: _actions('absentismo', row))));
+  Widget _groups() => _panel('Intervención grupal', Icons.groups_2_outlined, _repo.groupInterventions(widget.student.id), _addGroup, (row) => Card(child: ListTile(leading: const Icon(Icons.groups), title: Text('${row['program']} · ${row['attendance']}'), subtitle: Text('${row['session_date']}\n${row['observation']}\nMaterial: ${row['material']}'), trailing: _actions('intervenciones grupales', row))));
 }
