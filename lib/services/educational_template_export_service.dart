@@ -31,6 +31,30 @@ class EducationalTemplateExportService {
   Future<Uri?> exportOds({required EducationalTemplate template, required Map<String, String> values}) => _save('${_safe(template.category)}_${_safe(template.community)}.ods', _ods(template, values));
   Future<Uri?> exportCsv({required EducationalTemplate template, required Map<String, String> values}) => _save('${_safe(template.category)}_${_safe(template.community)}.csv', _csv(template, values));
 
+  Future<Uint8List> buildBytes({required String format, required EducationalTemplate template, required Map<String, String> values}) async {
+    switch (format) {
+      case 'pdf':
+        final document = pw.Document();
+        final rows = _rows(template, values);
+        document.addPage(pw.MultiPage(margin: const pw.EdgeInsets.all(36), header: (_) => pw.Text('Documento educativo · ${template.community}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)), footer: (context) => pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Página ${context.pageNumber}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700))), build: (_) => [
+          pw.Text(template.title, style: pw.TextStyle(fontSize: 21, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900)),
+          pw.SizedBox(height: 8),
+          pw.Text('Comunidad Autónoma: ${template.community}'),
+          pw.Text('Tipo de documento: ${template.category}'),
+          pw.SizedBox(height: 12),
+          pw.Container(padding: const pw.EdgeInsets.all(8), color: PdfColors.amber100, child: pw.Text('CONFIDENCIAL. Esquema de trabajo local. Verificar el modelo oficial vigente y todos los datos antes de emitir o firmar.', style: const pw.TextStyle(fontSize: 9))),
+          pw.SizedBox(height: 18),
+          ...rows.expand((row) => [pw.Text(row.key, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)), pw.SizedBox(height: 3), pw.Container(width: double.infinity, padding: const pw.EdgeInsets.all(8), margin: const pw.EdgeInsets.only(bottom: 12), decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey300)), child: pw.Text(row.value.isEmpty ? 'Sin cubrir' : row.value))]),
+        ]));
+        return document.save();
+      case 'docx': return _docx(template, values);
+      case 'odt': return _odt(template, values);
+      case 'xlsx': return _xlsx(template, values);
+      case 'ods': return _ods(template, values);
+      default: return _csv(template, values);
+    }
+  }
+
   List<MapEntry<String, String>> _rows(EducationalTemplate template, Map<String, String> values) => [
         MapEntry('Título', template.title),
         MapEntry('Comunidad Autónoma', template.community),

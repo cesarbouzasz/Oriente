@@ -1,12 +1,15 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
 import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
 import '../services/educational_template_catalog.dart';
 import '../services/educational_template_export_service.dart';
+import '../services/portable_storage_service.dart';
 
 class EducationalTemplateFormPage extends StatefulWidget {
   const EducationalTemplateFormPage({required this.database, required this.template, super.key});
@@ -20,6 +23,7 @@ class EducationalTemplateFormPage extends StatefulWidget {
 class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPage> {
   late final OrientationRepository _repository = OrientationRepository(widget.database);
   final _exporter = EducationalTemplateExportService();
+  final _portableStorage = PortableStorageService();
   late final Map<String, TextEditingController> _controllers = {for (final field in widget.template.fields) field.key: TextEditingController()};
   bool _reviewed = false;
   String _format = 'pdf';
@@ -60,16 +64,26 @@ class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPag
       setState(() => _message = 'Revisa los datos y marca la casilla antes de exportar.');
       return;
     }
-    final values = {for (final field in widget.template.fields) field.key: _controllers[field.key]!.text.trim()};
-    final output = switch (_format) {
-      'pdf' => await _exporter.exportPdf(template: widget.template, values: values),
-      'docx' => await _exporter.exportDocx(template: widget.template, values: values),
-      'odt' => await _exporter.exportOdt(template: widget.template, values: values),
-      'xlsx' => await _exporter.exportXlsx(template: widget.template, values: values),
-      'ods' => await _exporter.exportOds(template: widget.template, values: values),
-      _ => await _exporter.exportCsv(template: widget.template, values: values),
-    };
-    if (output != null && mounted) setState(() => _message = 'Ficha exportada en formato ${_format.toUpperCase()}.');
+    try {
+      final values = {for (final field in widget.template.fields) field.key: _controllers[field.key]!.text.trim()};
+      final contentJson = jsonEncode(values);
+      final contentDigest = sha256.convert(utf8.encode(contentJson)).toString();
+      final bytes = await _exporter.buildBytes(format: _format, template: widget.template, values: values);
+      await _portableStorage.ensureFolders();
+      final root = await _portableStorage.root();
+      final fileName = '${_safe(widget.template.category)}_${_safe(widget.template.community)}_${DateTime.now().millisecondsSinceEpoch}.$_format';
+      final file = await File(p.join(root.path, 'documentos', fileName)).writeAsBytes(bytes, flush: true);
+      final relativePath = await _portableStorage.relativePath(file.path);
+      final fileDigest = sha256.convert(bytes).toString();
+      final studentId = _controllers['student_id']?.text.trim() ?? '';
+      if (studentId.isNotEmpty) {
+        final documentId = _repository.createDocumentVersion(studentId: studentId, type: widget.template.category, title: widget.template.title, path: relativePath, contentHash: contentDigest, sha256: fileDigest, templateId: '${widget.template.community}:${widget.template.category}', templateCommunity: widget.template.community, contentJson: contentJson);
+        _repository.logAudit(eventType: 'educational_template_exported', entityType: 'document_version', entityId: documentId, details: '${_format.toUpperCase()} · $relativePath · SHA-256 $fileDigest');
+      }
+      if (mounted) setState(() => _message = 'Ficha exportada en ${_format.toUpperCase()} y guardada en CercanoOrienteData/documentos. SHA-256: ${fileDigest.substring(0, 16)}…');
+    } catch (error) {
+      if (mounted) setState(() => _message = 'No se pudo exportar la ficha: $error');
+    }
   }
 
   @override
@@ -91,4 +105,6 @@ class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPag
           if (_message != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
         ]),
       );
+
+  String _safe(String value) => value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9áéíóúÁÉÍÓÚñÑ_-]+'), '_');
 }
