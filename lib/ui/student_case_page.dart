@@ -46,7 +46,7 @@ class _StudentCasePageState extends State<StudentCasePage> {
     final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['p12', 'pfx']);
     if (selected == null || selected.isEmpty) return;
     final file = selected.single;
-    final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
+    final bytes = file.path == null ? null : await File(file.path!).readAsBytes();
     if (bytes == null || bytes.isEmpty) return;
     final password = await _certificatePassword();
     if (password == null || password.isEmpty) return;
