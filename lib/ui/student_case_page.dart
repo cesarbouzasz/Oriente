@@ -43,9 +43,9 @@ class _StudentCasePageState extends State<StudentCasePage> {
   }
 
   Future<void> _signCaseReport() async {
-    final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['p12', 'pfx'], withData: true);
-    if (selected == null || selected.files.isEmpty) return;
-    final file = selected.files.single;
+    final selected = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['p12', 'pfx']);
+    if (selected == null || selected.isEmpty) return;
+    final file = selected.single;
     final bytes = file.bytes ?? (file.path == null ? null : await File(file.path!).readAsBytes());
     if (bytes == null || bytes.isEmpty) return;
     final password = await _certificatePassword();
@@ -100,7 +100,7 @@ class _StudentCasePageState extends State<StudentCasePage> {
     final file = await FilePicker.pickFiles(type: FileType.any);
     final data = await _form(context, 'Nueva versión documental', [('type', 'Tipo: informe, dictamen, ACIS, PTI…'), ('title', 'Título')]);
     if (data == null || data['title']!.isEmpty) return;
-    _repo.createDocumentVersion(studentId: widget.student.id, type: data['type']!, title: data['title']!, path: file?.files.single.path ?? ''); setState(() {});
+    _repo.createDocumentVersion(studentId: widget.student.id, type: data['type']!, title: data['title']!, path: file?.single.path ?? ''); setState(() {});
   }
 
   Future<void> _advanceDocument(Map<String, Object?> row) async {

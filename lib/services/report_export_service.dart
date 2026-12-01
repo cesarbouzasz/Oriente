@@ -47,7 +47,7 @@ class ReportExportService {
       pw.Text('${timeline.length} actuaciones · ${contacts.length} contactos · ${communications.length} comunicaciones\n${documents.length} documentos · ${evaluations.length} evaluaciones · ${protocols.length} protocolos', textAlign: pw.TextAlign.center),
       pw.SizedBox(height: 42),
       pw.Text('Generado localmente el ${DateTime.now().toLocal().toIso8601String()}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-    ]));
+    ])));
     document.addPage(pw.MultiPage(margin: const pw.EdgeInsets.all(32), header: (context) => pw.Container(margin: const pw.EdgeInsets.only(bottom: 12), child: pw.Text('Informe de seguimiento del caso', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700))), footer: (context) => pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Página ${context.pageNumber}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700))), build: (_) => [
       if (logo != null) pw.Image(logo, height: 45),
       if (identity != null && identity.centerName.isNotEmpty) pw.Text('${identity.centerName}${identity.centerCode.isEmpty ? '' : ' · ${identity.centerCode}'}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
