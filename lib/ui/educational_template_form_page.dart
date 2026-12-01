@@ -1,12 +1,9 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
 import '../services/educational_template_catalog.dart';
+import '../services/educational_template_export_service.dart';
 
 class EducationalTemplateFormPage extends StatefulWidget {
   const EducationalTemplateFormPage({required this.database, required this.template, super.key});
@@ -19,8 +16,10 @@ class EducationalTemplateFormPage extends StatefulWidget {
 
 class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPage> {
   late final OrientationRepository _repository = OrientationRepository(widget.database);
+  final _exporter = EducationalTemplateExportService();
   late final Map<String, TextEditingController> _controllers = {for (final field in widget.template.fields) field.key: TextEditingController()};
   bool _reviewed = false;
+  String _format = 'pdf';
   String? _message;
 
   @override
@@ -50,23 +49,24 @@ class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPag
     }
   }
 
-  Future<void> _exportMarkdown() async {
+  Future<void> _exportSelected() async {
     if (!_reviewed) {
       setState(() => _message = 'Revisa los datos y marca la casilla antes de exportar.');
       return;
     }
-    final lines = <String>['# ${widget.template.title}', '', '> Esquema de trabajo local. Comprobar siempre el modelo oficial vigente antes de emitirlo.', '', '**Comunidad Autónoma:** ${widget.template.community}', '**Tipo:** ${widget.template.category}', ''];
-    for (final field in widget.template.fields) {
-      lines.add('## ${field.label}');
-      lines.add(_controllers[field.key]!.text.trim().isEmpty ? '_Sin cubrir_' : _controllers[field.key]!.text.trim());
-      lines.add('');
-    }
-    final output = await FilePicker.saveFile(fileName: '${_safe(widget.template.category)}_${_safe(widget.template.community)}.md', bytes: Uint8List.fromList(utf8.encode(lines.join('\n'))));
-    if (output != null && mounted) setState(() => _message = 'Documento Markdown exportado.');
+    final values = {for (final field in widget.template.fields) field.key: _controllers[field.key]!.text.trim()};
+    final output = switch (_format) {
+      'pdf' => await _exporter.exportPdf(template: widget.template, values: values),
+      'docx' => await _exporter.exportDocx(template: widget.template, values: values),
+      'odt' => await _exporter.exportOdt(template: widget.template, values: values),
+      'xlsx' => await _exporter.exportXlsx(template: widget.template, values: values),
+      'ods' => await _exporter.exportOds(template: widget.template, values: values),
+      _ => await _exporter.exportCsv(template: widget.template, values: values),
+    };
+    if (output != null && mounted) setState(() => _message = 'Ficha exportada en formato ${_format.toUpperCase()}.');
   }
 
   String _contentHash() => _controllers.entries.map((entry) => '${entry.key}=${entry.value.text}').join('|');
-  String _safe(String value) => value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9áéíóúÁÉÍÓÚñÑ_-]+'), '_');
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -83,7 +83,7 @@ class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPag
           ...widget.template.fields.map((field) => Padding(padding: const EdgeInsets.only(bottom: 14), child: TextField(controller: _controllers[field.key], minLines: field.type == 'multiline' ? 3 : 1, maxLines: field.type == 'multiline' ? 7 : 1, decoration: InputDecoration(labelText: '${field.label}${field.required ? ' *' : ''}', helperText: field.type == 'date' ? 'Formato recomendado: AAAA-MM-DD' : null, border: const OutlineInputBorder())))),
           Card(color: Theme.of(context).colorScheme.errorContainer, child: CheckboxListTile(value: _reviewed, onChanged: (value) => setState(() => _reviewed = value ?? false), title: const Text('He revisado los datos antes de guardar o exportar'), subtitle: const Text('La aplicación propone campos, pero la responsabilidad de verificar el contenido y el modelo oficial corresponde al profesional.'))),
           const SizedBox(height: 12),
-          Wrap(spacing: 10, runSpacing: 10, children: [FilledButton.icon(onPressed: _saveDraft, icon: const Icon(Icons.save_outlined), label: const Text('Guardar borrador local')), OutlinedButton.icon(onPressed: _exportMarkdown, icon: const Icon(Icons.file_download_outlined), label: const Text('Exportar Markdown'))]),
+          Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [FilledButton.icon(onPressed: _saveDraft, icon: const Icon(Icons.save_outlined), label: const Text('Guardar borrador local')), SizedBox(width: 180, child: DropdownButtonFormField<String>(value: _format, decoration: const InputDecoration(labelText: 'Formato de exportación', border: OutlineInputBorder()), items: const [DropdownMenuItem(value: 'pdf', child: Text('PDF')), DropdownMenuItem(value: 'docx', child: Text('Word / DOCX')), DropdownMenuItem(value: 'odt', child: Text('OpenDocument / ODT')), DropdownMenuItem(value: 'xlsx', child: Text('Excel / XLSX')), DropdownMenuItem(value: 'ods', child: Text('OpenDocument / ODS')), DropdownMenuItem(value: 'csv', child: Text('CSV'))], onChanged: (value) { if (value != null) setState(() => _format = value); })), OutlinedButton.icon(onPressed: _exportSelected, icon: const Icon(Icons.file_download_outlined), label: const Text('Exportar ficha'))]),
           if (_message != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
         ]),
       );
