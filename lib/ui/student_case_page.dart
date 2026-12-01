@@ -10,6 +10,7 @@ import '../models/orientation_models.dart';
 import '../models/signing_models.dart';
 import '../services/report_export_service.dart';
 import '../services/pades_signing_service.dart';
+import 'document_version_editor_page.dart';
 
 class StudentCasePage extends StatefulWidget {
   const StudentCasePage({required this.database, required this.student, super.key});
@@ -115,6 +116,15 @@ class _StudentCasePageState extends State<StudentCasePage> {
     }
   }
 
+  Future<void> _editDocument(Map<String, Object?> row) async {
+    if ((row['content_json'] as String? ?? '').isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Esta versión no contiene un formulario estructurado editable.')));
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DocumentVersionEditorPage(database: widget.database, version: row)));
+    if (mounted) setState(() {});
+  }
+
   Future<void> _addEvaluation() async {
     final data = await _form(context, 'Registrar evaluación', [('instrument', 'Instrumento o prueba'), ('area', 'Área evaluada'), ('directScore', 'Puntuación directa'), ('scaledScore', 'Puntuación escalar'), ('percentile', 'Percentil'), ('notes', 'Interpretación/observaciones')]);
     if (data == null || data['instrument']!.isEmpty) return;
@@ -147,7 +157,7 @@ class _StudentCasePageState extends State<StudentCasePage> {
   Widget _timeline() => _panel('Historial completo del caso', Icons.timeline, _repo.caseTimeline(widget.student.id), _addTimeline, (row) => Card(child: ListTile(leading: const Icon(Icons.event_note), title: Text('${row['title']}'), subtitle: Text('${row['event_type']} · ${row['event_date']}\n${row['description']}'))));
   Widget _contacts() => _panel('Tutores legales y contactos', Icons.family_restroom, _repo.legalContacts(widget.student.id), _addContact, (row) => Card(child: ListTile(leading: const Icon(Icons.person), title: Text('${row['name']} · ${row['relationship']}'), subtitle: Text('${row['phone']}  ${row['email']}\nRol: ${row['legal_role']}\n${row['notes']}'))));
   Widget _communications() => _panel('Comunicaciones y seguimiento', Icons.forum_outlined, _repo.communications(widget.student.id), _addCommunication, (row) => Card(child: ListTile(leading: const Icon(Icons.contact_phone), title: Text('${row['channel']} · ${row['recipient']}'), subtitle: Text('${row['communication_date']} · Estado: ${row['status']}\n${row['summary']}\nAcuerdos: ${row['agreements']}'))));
-  Widget _documents() => _panel('Versiones de documentos', Icons.folder_copy_outlined, _repo.documentVersions(widget.student.id), _addDocument, (row) => Card(child: ListTile(onTap: () => _advanceDocument(row), leading: const Icon(Icons.description), title: Text('${row['title']} · v${row['version']}'), subtitle: Text('${row['document_type']} · ${row['status']}\n${row['template_community'] == null || row['template_community'] == '' ? '' : 'Plantilla: ${row['template_community']}'}\n${row['sha256'] == null || row['sha256'] == '' ? '' : 'SHA-256: ${(row['sha256'] as String).substring(0, (row['sha256'] as String).length.clamp(0, 16))}…'}\n${row['file_path']}'), trailing: const Icon(Icons.arrow_forward_ios, size: 16))));
+  Widget _documents() => _panel('Versiones de documentos', Icons.folder_copy_outlined, _repo.documentVersions(widget.student.id), _addDocument, (row) => Card(child: ListTile(onTap: () => _advanceDocument(row), leading: const Icon(Icons.description), title: Text('${row['title']} · v${row['version']}'), subtitle: Text('${row['document_type']} · ${row['status']}\n${row['template_community'] == null || row['template_community'] == '' ? '' : 'Plantilla: ${row['template_community']}'}\n${row['sha256'] == null || row['sha256'] == '' ? '' : 'SHA-256: ${(row['sha256'] as String).substring(0, (row['sha256'] as String).length.clamp(0, 16))}…'}\n${row['file_path']}'), trailing: Wrap(spacing: 2, children: [if ((row['content_json'] as String? ?? '').isNotEmpty) IconButton(onPressed: () => _editDocument(row), icon: const Icon(Icons.edit_note), tooltip: 'Crear nueva versión'), const Icon(Icons.arrow_forward_ios, size: 16)]))));
   Widget _evaluations() => _panel('Evaluación psicopedagógica', Icons.analytics_outlined, _repo.evaluations(widget.student.id), _addEvaluation, (row) => Card(child: ListTile(leading: const Icon(Icons.assessment), title: Text('${row['instrument']} · ${row['area']}'), subtitle: Text('Directa: ${row['direct_score']} · Escalar: ${row['scaled_score']} · Percentil: ${row['percentile']}\n${row['notes']}'))));
   Widget _protocols() => _panel('Protocolos y actuaciones', Icons.shield_outlined, _repo.protocols(widget.student.id), _addProtocol, (row) => Card(child: ListTile(leading: const Icon(Icons.policy), title: Text('${row['protocol_type']} · ${row['phase']}'), subtitle: Text('Estado: ${row['status']}\n${row['notes']}'))));
   Widget _absences() => _panel('Absentismo', Icons.event_busy, _repo.absences(widget.student.id), _addAbsence, (row) => Card(child: ListTile(leading: const Icon(Icons.warning_amber), title: Text('${row['absence_date']} · ${row['classification']}'), subtitle: Text('${row['minutes']} minutos\n${row['notes']}'))));
