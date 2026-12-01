@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
 import '../db/encrypted_database.dart';
@@ -41,9 +44,12 @@ class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPag
       return;
     }
     try {
-      final documentId = _repository.createDocumentVersion(studentId: studentId, type: widget.template.category, title: widget.template.title, contentHash: _contentHash());
-      _repository.logAudit(eventType: 'educational_template_draft_saved', entityType: 'document_version', entityId: documentId, details: widget.template.title);
-      if (mounted) setState(() => _message = 'Borrador guardado y vinculado al historial del alumno.');
+      final values = {for (final field in widget.template.fields) field.key: _controllers[field.key]!.text.trim()};
+      final contentJson = jsonEncode(values);
+      final digest = sha256.convert(utf8.encode(contentJson)).toString();
+      final documentId = _repository.createDocumentVersion(studentId: studentId, type: widget.template.category, title: widget.template.title, contentHash: digest, sha256: digest, templateId: '${widget.template.community}:${widget.template.category}', templateCommunity: widget.template.community, contentJson: contentJson);
+      _repository.logAudit(eventType: 'educational_template_draft_saved', entityType: 'document_version', entityId: documentId, details: '${widget.template.title} · SHA-256 $digest');
+      if (mounted) setState(() => _message = 'Borrador guardado con contenido estructurado y SHA-256: ${digest.substring(0, 16)}…');
     } catch (error) {
       if (mounted) setState(() => _message = 'No se pudo guardar el borrador: $error');
     }
@@ -65,8 +71,6 @@ class _EducationalTemplateFormPageState extends State<EducationalTemplateFormPag
     };
     if (output != null && mounted) setState(() => _message = 'Ficha exportada en formato ${_format.toUpperCase()}.');
   }
-
-  String _contentHash() => _controllers.entries.map((entry) => '${entry.key}=${entry.value.text}').join('|');
 
   @override
   Widget build(BuildContext context) => Scaffold(

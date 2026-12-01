@@ -249,6 +249,9 @@ void createOrientationSchema(Database db) {
   _ensureColumn(db, 'document_versions', 'reviewed_at', 'TEXT');
   _ensureColumn(db, 'document_versions', 'reviewed_by', "TEXT NOT NULL DEFAULT ''");
   _ensureColumn(db, 'document_versions', 'archived_at', 'TEXT');
+  _ensureColumn(db, 'document_versions', 'template_id', "TEXT NOT NULL DEFAULT ''");
+  _ensureColumn(db, 'document_versions', 'template_community', "TEXT NOT NULL DEFAULT ''");
+  _ensureColumn(db, 'document_versions', 'content_json', "TEXT NOT NULL DEFAULT ''");
 }
 
 void _ensureColumn(Database db, String table, String column, String definition) {
