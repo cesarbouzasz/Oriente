@@ -18,11 +18,21 @@ class _DocumentVersionHistoryPageState extends State<DocumentVersionHistoryPage>
   late final OrientationRepository _repository = OrientationRepository(widget.database);
   String? _message;
 
-  List<Map<String, Object?>> get _items => _repository.documentVersionHistory(studentId: widget.studentId, type: widget.version['document_type'] as String? ?? '', title: widget.version['title'] as String? ?? '');
+  List<Map<String, Object?>> get _items => _repository.documentVersionHistory(
+        studentId: widget.studentId,
+        type: widget.version['document_type'] as String? ?? '',
+        title: widget.version['title'] as String? ?? '',
+      );
 
   Future<void> _advance(Map<String, Object?> item) async {
     final current = item['status'] as String? ?? 'draft';
-    final next = <String, String>{'draft': 'in_review', 'in_review': 'validated', 'validated': 'final', 'final': 'signed', 'signed': 'archived'}[current];
+    final next = <String, String>{
+      'draft': 'in_review',
+      'in_review': 'validated',
+      'validated': 'final',
+      'final': 'signed',
+      'signed': 'archived',
+    }[current];
     if (next == null) return;
     try {
       _repository.transitionDocumentStatus(id: item['id'] as String, status: next, reviewedBy: 'Orientador local');
@@ -41,24 +51,90 @@ class _DocumentVersionHistoryPageState extends State<DocumentVersionHistoryPage>
     if (mounted) setState(() {});
   }
 
+  Widget _versionCard(Map<String, Object?> item) {
+    final hash = item['sha256'] as String? ?? '';
+    final parent = item['parent_version_id'] as String? ?? '';
+    final status = item['status'] as String? ?? 'draft';
+    final shortHash = hash.isEmpty ? 'Sin SHA-256' : 'SHA-256: ${hash.substring(0, hash.length > 16 ? 16 : hash.length)}…';
+    final hasContent = (item['content_json'] as String? ?? '').isNotEmpty;
+
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(child: Text('${item['version']}')),
+        title: Text('Versión ${item['version']} · $status'),
+        subtitle: Text('${parent.isEmpty ? 'Versión inicial' : 'Derivada de otra versión'}\n$shortHash\n${item['file_path']}'),
+        isThreeLine: true,
+        trailing: Wrap(
+          spacing: 2,
+          children: [
+            if (hasContent)
+              IconButton(
+                onPressed: () => _edit(item),
+                icon: const Icon(Icons.edit_note),
+                tooltip: 'Crear nueva versión',
+              ),
+            if (status != 'archived')
+              IconButton(
+                onPressed: () => _advance(item),
+                icon: const Icon(Icons.arrow_forward),
+                tooltip: 'Avanzar estado',
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
     return Scaffold(
-      appBar: AppBar(title: const Text('Historial de versiones'), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back), tooltip: 'Volver')),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.version['title'] as String? ?? 'Documento', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)), Text('Tipo: ${widget.version['document_type']}'), Text('Las versiones anteriores se conservan y no se sobrescriben.'),]))),
-        const SizedBox(height: 16),
-        if (items.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No hay versiones registradas.'))),
-        ...items.map((item) {
-          final hash = item['sha256'] as String? ?? '';
-          final parent = item['parent_version_id'] as String? ?? '';
-          final status = item['status'] as String? ?? 'draft';
-          final shortHash = hash.isEmpty ? 'Sin SHA-256' : 'SHA-256: ${hash.substring(0, hash.length > 16 ? 16 : hash.length)}…';
-          return Card(child: ListTile(leading: CircleAvatar(child: Text('${item['version']}')), title: Text('Versión ${item['version']} · $status'), subtitle: Text('${parent.isEmpty ? 'Versión inicial' : 'Derivada de otra versión'}\n$shortHash\n${item['file_path']}'), isThreeLine: true, trailing: Wrap(spacing: 2, children: [if ((item['content_json'] as String? ?? '').isNotEmpty) IconButton(onPressed: () => _edit(item), icon: const Icon(Icons.edit_note), tooltip: 'Crear nueva versión'), if (status != 'archived') IconButton(onPressed: () => _advance(item), icon: const Icon(Icons.arrow_forward), tooltip: 'Avanzar estado')])));
-        }),
-        if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
-      ],
+      appBar: AppBar(
+        title: const Text('Historial de versiones'),
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Volver',
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.version['title'] as String? ?? 'Documento',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  Text('Tipo: ${widget.version['document_type']}'),
+                  const Text('Las versiones anteriores se conservan y no se sobrescriben.'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (items.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No hay versiones registradas.'),
+              ),
+            ),
+          ...items.map(_versionCard),
+          if (_message != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                _message!,
+                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
