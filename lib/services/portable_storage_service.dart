@@ -22,7 +22,7 @@ class PortableStorageService {
 
   Future<void> ensureFolders() async {
     final base = await root();
-    for (final name in ['bases', 'fotos', 'documentos', 'temporales', 'backups', 'exportaciones']) {
+    for (final name in ['bases', 'fotos', 'documentos', 'plantillas', 'temporales', 'backups', 'exportaciones']) {
       await Directory(p.join(base.path, name)).create(recursive: true);
     }
   }

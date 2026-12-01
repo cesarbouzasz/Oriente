@@ -1,0 +1,16 @@
+MEJORAS DE DASHBOARD, AGENDA Y FICHAS
+=====================================
+
+Incluye:
+- Agenda colocada arriba del dashboard.
+- Selector Día/Semana/Mes siempre visible, incluso después de elegir Día.
+- Tema premium celeste/blanco con bordes dorados.
+- Evaluación y Coordinación abren pantallas funcionales.
+- Tipos de sesión permiten añadir registros y explican su finalidad.
+- Centros abre gestión de centros, alumnos y profesionales.
+- Nueva ficha de alumno con curso y notas confidenciales.
+- Iconos de retorno en configuración, fichas, tipos de sesión y módulos.
+- Configuración ofrece Guardar y salir / Salir sin guardar.
+
+Copia las rutas directamente sobre la raíz del proyecto, haz commit y push.
+Antes de compilar ejecuta flutter analyze localmente o espera a GitHub Actions.

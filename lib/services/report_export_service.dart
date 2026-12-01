@@ -32,6 +32,22 @@ class ReportExportService {
     final logo = await _loadImage(identity?.logoPath);
     final signature = await _loadImage(identity?.signaturePath);
     final seal = await _loadImage(identity?.sealPath);
+    document.addPage(pw.Page(margin: const pw.EdgeInsets.all(48), build: (_) => pw.Column(mainAxisAlignment: pw.MainAxisAlignment.center, crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+      if (logo != null) pw.Image(logo, height: 90),
+      if (identity != null && identity.centerName.isNotEmpty) pw.Text(identity.centerName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+      if (identity != null && identity.centerCode.isNotEmpty) pw.Text(identity.centerCode, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+      pw.SizedBox(height: 38),
+      pw.Text('INFORME INTEGRAL DEL CASO', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900)),
+      pw.SizedBox(height: 18),
+      pw.Text(student.name, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 16)),
+      pw.Text('ID persona: ${student.id}', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+      pw.SizedBox(height: 42),
+      pw.Text('Resumen del expediente', style: _heading),
+      pw.SizedBox(height: 8),
+      pw.Text('${timeline.length} actuaciones · ${contacts.length} contactos · ${communications.length} comunicaciones\n${documents.length} documentos · ${evaluations.length} evaluaciones · ${protocols.length} protocolos', textAlign: pw.TextAlign.center),
+      pw.SizedBox(height: 42),
+      pw.Text('Generado localmente el ${DateTime.now().toLocal().toIso8601String()}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+    ]));
     document.addPage(pw.MultiPage(margin: const pw.EdgeInsets.all(32), header: (context) => pw.Container(margin: const pw.EdgeInsets.only(bottom: 12), child: pw.Text('Informe de seguimiento del caso', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700))), footer: (context) => pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Página ${context.pageNumber}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700))), build: (_) => [
       if (logo != null) pw.Image(logo, height: 45),
       if (identity != null && identity.centerName.isNotEmpty) pw.Text('${identity.centerName}${identity.centerCode.isEmpty ? '' : ' · ${identity.centerCode}'}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),

@@ -26,7 +26,9 @@ class _StudentCasePageState extends State<StudentCasePage> {
 
   Future<void> _exportCaseReport() async {
     try {
-      await _reports.exportStudentCasePdf(student: widget.student, timeline: _repo.caseTimeline(widget.student.id), contacts: _repo.legalContacts(widget.student.id), communications: _repo.communications(widget.student.id), documents: _repo.documentVersions(widget.student.id), evaluations: _repo.evaluations(widget.student.id), protocols: _repo.protocols(widget.student.id), absences: _repo.absences(widget.student.id), groups: _repo.groupInterventions(widget.student.id), identity: _repo.identity());
+      final output = await _reports.exportStudentCasePdf(student: widget.student, timeline: _repo.caseTimeline(widget.student.id), contacts: _repo.legalContacts(widget.student.id), communications: _repo.communications(widget.student.id), documents: _repo.documentVersions(widget.student.id), evaluations: _repo.evaluations(widget.student.id), protocols: _repo.protocols(widget.student.id), absences: _repo.absences(widget.student.id), groups: _repo.groupInterventions(widget.student.id), identity: _repo.identity());
+      _repo.createDocumentVersion(studentId: widget.student.id, type: 'Informe integral del caso', title: 'Informe integral del caso · ${DateTime.now().toLocal().toIso8601String().substring(0, 10)}', path: output?.toString() ?? '');
+      _repo.logAudit(eventType: 'case_report_exported', entityType: 'student', entityId: widget.student.id, details: output?.toString() ?? 'Informe PDF generado');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informe PDF generado y guardado localmente.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo generar el informe: $error')));
