@@ -71,6 +71,31 @@ class _LocalLocationsSectionState extends State<LocalLocationsSection> {
     setState(() => _message = actual == expectedHash ? 'Hash verificado correctamente.' : 'ADVERTENCIA: el hash del archivo no coincide con el registrado.');
   }
 
+  Widget _linkedFileTile(MapEntry<String, bool> entry) {
+    final rows = _repository.allDocumentVersions();
+    final row = rows.firstWhere(
+      (item) => item['file_path'] == entry.key,
+      orElse: () => <String, Object?>{},
+    );
+    final hash = row['sha256'] as String? ?? '';
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        entry.value ? Icons.check_circle : Icons.error,
+        color: entry.value ? Colors.green : Colors.red,
+      ),
+      title: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(entry.value ? 'Archivo encontrado' : 'Archivo no encontrado'),
+      trailing: entry.value && hash.isNotEmpty
+          ? IconButton(
+              onPressed: () => _verify(entry.key, hash),
+              icon: const Icon(Icons.verified_outlined),
+              tooltip: 'Verificar SHA-256',
+            )
+          : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final root = _root;
@@ -88,7 +113,7 @@ class _LocalLocationsSectionState extends State<LocalLocationsSection> {
       const Divider(),
       Text('Comprobación de archivos vinculados', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       if (_fileStatus.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No hay documentos exportados con ruta registrada.')),
-      ..._fileStatus.entries.map((entry) { final row = _repository.allDocumentVersions().firstWhere((item) => item['file_path'] == entry.key, orElse: () => {}); final hash = row['sha256'] as String? ?? ''; return ListTile(contentPadding: EdgeInsets.zero, leading: Icon(entry.value ? Icons.check_circle : Icons.error, color: entry.value ? Colors.green : Colors.red), title: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(entry.value ? 'Archivo encontrado' : 'Archivo no encontrado'), trailing: entry.value && hash.isNotEmpty ? IconButton(onPressed: () => _verify(entry.key, hash), icon: const Icon(Icons.verified_outlined), tooltip: 'Verificar SHA-256') ); }),
+      ..._fileStatus.entries.map(_linkedFileTile),
       if (_message != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Actualizar comprobación'))),
     ]));
