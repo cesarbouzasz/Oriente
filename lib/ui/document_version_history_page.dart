@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
 import 'document_version_editor_page.dart';
+import 'local_document_viewer_page.dart';
 
 class DocumentVersionHistoryPage extends StatefulWidget {
   const DocumentVersionHistoryPage({required this.database, required this.studentId, required this.version, super.key});
@@ -51,6 +52,15 @@ class _DocumentVersionHistoryPageState extends State<DocumentVersionHistoryPage>
     if (mounted) setState(() {});
   }
 
+  Future<void> _openViewer(Map<String, Object?> item) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LocalDocumentViewerPage(row: item, database: widget.database),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Widget _versionCard(Map<String, Object?> item) {
     final hash = item['sha256'] as String? ?? '';
     final parent = item['parent_version_id'] as String? ?? '';
@@ -67,6 +77,12 @@ class _DocumentVersionHistoryPageState extends State<DocumentVersionHistoryPage>
         trailing: Wrap(
           spacing: 2,
           children: [
+            if ((item['file_path'] as String? ?? '').isNotEmpty)
+              IconButton(
+                onPressed: () => _openViewer(item),
+                icon: const Icon(Icons.preview_outlined),
+                tooltip: 'Abrir, verificar o relocalizar archivo',
+              ),
             if (hasContent)
               IconButton(
                 onPressed: () => _edit(item),
