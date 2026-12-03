@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
@@ -156,20 +157,23 @@ class _LocalDocumentViewerPageState extends State<LocalDocumentViewerPage> {
       body = _missingView();
     } else {
       final extension = _extension(file.path);
-      final content = <Widget>[
-        Card(child: ListTile(leading: const Icon(Icons.description), title: Text(file.path), subtitle: Text(_error ?? 'Archivo encontrado y hash verificado.'), trailing: Icon(_error == null ? Icons.verified : Icons.warning, color: _error == null ? Colors.green : Colors.orange))),
-      ];
-      if ({'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'}.contains(extension)) {
-        content.add(ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(file, fit: BoxFit.contain, errorBuilder: (_, error, __) => Text('No se pudo mostrar la imagen: $error'))));
-      } else if (_sheetRows.isNotEmpty || {'csv', 'tsv', 'xlsx', 'ods'}.contains(extension)) {
-        content.add(_sheetPreview());
-      } else if (_text != null) {
-        content.add(SelectableText(_text!, style: const TextStyle(fontFamily: 'monospace')));
+      final header = Card(child: ListTile(leading: const Icon(Icons.description), title: Text(file.path), subtitle: Text(_error ?? 'Archivo encontrado y hash verificado.'), trailing: Icon(_error == null ? Icons.verified : Icons.warning, color: _error == null ? Colors.green : Colors.orange)));
+      if (extension == 'pdf') {
+        body = Column(children: [header, Expanded(child: SfPdfViewer.file(file))]);
       } else {
-        content.add(const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Este formato se ha verificado localmente. PDF, DOCX y otros formatos binarios pueden abrirse con la aplicación instalada mediante el botón superior.'))));
+        final content = <Widget>[header];
+        if ({'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'}.contains(extension)) {
+          content.add(ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(file, fit: BoxFit.contain, errorBuilder: (_, error, __) => Text('No se pudo mostrar la imagen: $error'))));
+        } else if (_sheetRows.isNotEmpty || {'csv', 'tsv', 'xlsx', 'ods'}.contains(extension)) {
+          content.add(_sheetPreview());
+        } else if (_text != null) {
+          content.add(SelectableText(_text!, style: const TextStyle(fontFamily: 'monospace')));
+        } else {
+          content.add(const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Este formato se ha verificado localmente. DOCX y otros formatos binarios pueden abrirse con la aplicación instalada mediante el botón superior.'))));
+        }
+        if (_hash != null) content.add(Padding(padding: const EdgeInsets.only(top: 16), child: SelectableText('SHA-256 calculado:\n$_hash')));
+        body = ListView(padding: const EdgeInsets.all(20), children: content);
       }
-      if (_hash != null) content.add(Padding(padding: const EdgeInsets.only(top: 16), child: SelectableText('SHA-256 calculado:\n$_hash')));
-      body = ListView(padding: const EdgeInsets.all(20), children: content);
     }
 
     return Scaffold(
