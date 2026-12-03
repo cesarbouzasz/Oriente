@@ -161,6 +161,7 @@ class OrientationRepository {
   }
 
   List<Map<String, Object?>> auditLog({int limit = 200}) => _rows('SELECT id, event_type, entity_type, entity_id, details, created_at FROM audit_log ORDER BY created_at DESC LIMIT ?', [limit.clamp(1, 1000)]);
+  List<Map<String, Object?>> backupRecords({int limit = 100}) => _rows('SELECT id, path, sha256, size_bytes, created_at, verified FROM backup_records ORDER BY created_at DESC LIMIT ?', [limit.clamp(1, 500)]);
 
   void recordBackup({required String path, required String sha256, required int sizeBytes, bool verified = true}) {
     _ensureAuditTables();
