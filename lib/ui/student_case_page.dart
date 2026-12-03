@@ -38,6 +38,18 @@ class _StudentCasePageState extends State<StudentCasePage> {
     }
   }
 
+  Future<void> _exportCaseMarkdown() async {
+    final output = await _reports.exportStudentCaseMarkdown(student: widget.student, timeline: _repo.caseTimeline(widget.student.id), contacts: _repo.legalContacts(widget.student.id), communications: _repo.communications(widget.student.id), documents: _repo.documentVersions(widget.student.id), evaluations: _repo.evaluations(widget.student.id), protocols: _repo.protocols(widget.student.id), absences: _repo.absences(widget.student.id), groups: _repo.groupInterventions(widget.student.id));
+    _repo.logAudit(eventType: 'case_report_exported', entityType: 'student', entityId: widget.student.id, details: 'Markdown · ${output ?? 'cancelado'}');
+    if (mounted && output != null) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Expediente Markdown exportado.')));
+  }
+
+  Future<void> _exportCaseCsv() async {
+    final output = await _reports.exportStudentCaseCsv(student: widget.student, timeline: _repo.caseTimeline(widget.student.id), contacts: _repo.legalContacts(widget.student.id), communications: _repo.communications(widget.student.id), documents: _repo.documentVersions(widget.student.id), evaluations: _repo.evaluations(widget.student.id), protocols: _repo.protocols(widget.student.id), absences: _repo.absences(widget.student.id), groups: _repo.groupInterventions(widget.student.id));
+    _repo.logAudit(eventType: 'case_report_exported', entityType: 'student', entityId: widget.student.id, details: 'CSV · ${output ?? 'cancelado'}');
+    if (mounted && output != null) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Expediente CSV exportado.')));
+  }
+
   Future<String?> _certificatePassword() async {
     final controller = TextEditingController();
     final password = await showDialog<String>(context: context, builder: (context) => AlertDialog(title: const Text('Contraseña del certificado'), content: TextField(controller: controller, obscureText: true, decoration: const InputDecoration(labelText: 'Contraseña del archivo .p12/.pfx')), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Continuar'))]));
@@ -191,7 +203,7 @@ class _StudentCasePageState extends State<StudentCasePage> {
   Widget _actions(String type, Map<String, Object?> row) => Wrap(spacing: 0, children: [IconButton(onPressed: () => _editEntity(type, row), icon: const Icon(Icons.edit_outlined), tooltip: 'Editar registro'), IconButton(onPressed: () => _delete(type, row['id'] as String), icon: const Icon(Icons.delete_outline), color: Colors.red, tooltip: 'Borrar registro')]);
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(length: 8, child: Scaffold(appBar: AppBar(title: Text(widget.student.name), actions: [IconButton(onPressed: _exportCaseReport, icon: const Icon(Icons.picture_as_pdf), tooltip: 'Generar informe completo PDF'), IconButton(onPressed: _signCaseReport, icon: const Icon(Icons.draw_outlined), tooltip: 'Firmar PDF con certificado PAdES')], bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Línea de tiempo'), Tab(text: 'Contactos'), Tab(text: 'Comunicaciones'), Tab(text: 'Documentos'), Tab(text: 'Evaluación'), Tab(text: 'Protocolos'), Tab(text: 'Absentismo'), Tab(text: 'Grupos')])), body: TabBarView(children: [_timeline(), _contacts(), _communications(), _documents(), _evaluations(), _protocols(), _absences(), _groups()])));
+  Widget build(BuildContext context) => DefaultTabController(length: 8, child: Scaffold(appBar: AppBar(title: Text(widget.student.name), actions: [PopupMenuButton<String>(tooltip: 'Exportar expediente', onSelected: (value) { if (value == 'markdown') _exportCaseMarkdown(); if (value == 'csv') _exportCaseCsv(); }, itemBuilder: (context) => const [PopupMenuItem(value: 'markdown', child: Text('Exportar Markdown')), PopupMenuItem(value: 'csv', child: Text('Exportar CSV'))]), IconButton(onPressed: _exportCaseReport, icon: const Icon(Icons.picture_as_pdf), tooltip: 'Generar informe completo PDF'), IconButton(onPressed: _signCaseReport, icon: const Icon(Icons.draw_outlined), tooltip: 'Firmar PDF con certificado PAdES')], bottom: const TabBar(isScrollable: true, tabs: [Tab(text: 'Línea de tiempo'), Tab(text: 'Contactos'), Tab(text: 'Comunicaciones'), Tab(text: 'Documentos'), Tab(text: 'Evaluación'), Tab(text: 'Protocolos'), Tab(text: 'Absentismo'), Tab(text: 'Grupos')])), body: TabBarView(children: [_timeline(), _contacts(), _communications(), _documents(), _evaluations(), _protocols(), _absences(), _groups()])));
 
   Widget _panel(String title, IconData icon, List<Map<String, Object?>> items, VoidCallback onAdd, Widget Function(Map<String, Object?>) item) => ListView(padding: const EdgeInsets.all(18), children: [Row(children: [Icon(icon), const SizedBox(width: 10), Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800))), FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Añadir'))]), const SizedBox(height: 12), if (items.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay registros.'))) else ...items.map(item)]);
 

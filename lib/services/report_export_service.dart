@@ -27,6 +27,57 @@ class ReportExportService {
 
   Future<Uri?> exportStudentCasePdf({required Student student, required List<Map<String, Object?>> timeline, required List<Map<String, Object?>> contacts, required List<Map<String, Object?>> communications, required List<Map<String, Object?>> documents, required List<Map<String, Object?>> evaluations, required List<Map<String, Object?>> protocols, required List<Map<String, Object?>> absences, required List<Map<String, Object?>> groups, InstitutionalIdentity? identity}) async => _save('informe_caso_${_safe(student.name)}.pdf', await buildStudentCasePdf(student: student, timeline: timeline, contacts: contacts, communications: communications, documents: documents, evaluations: evaluations, protocols: protocols, absences: absences, groups: groups, identity: identity));
 
+  Future<Uri?> exportStudentCaseMarkdown({required Student student, required List<Map<String, Object?>> timeline, required List<Map<String, Object?>> contacts, required List<Map<String, Object?>> communications, required List<Map<String, Object?>> documents, required List<Map<String, Object?>> evaluations, required List<Map<String, Object?>> protocols, required List<Map<String, Object?>> absences, required List<Map<String, Object?>> groups}) {
+    final out = StringBuffer()
+      ..writeln('# Expediente completo del caso')
+      ..writeln()
+      ..writeln('- **Alumno/a:** ${_md(student.name)}')
+      ..writeln('- **ID persona:** `${student.id}`')
+      ..writeln('- **Curso/grupo:** ${_md(student.course.isEmpty ? student.groupId : student.course)}')
+      ..writeln('- **Fecha de nacimiento:** ${_md(student.birthDate)}')
+      ..writeln()
+      ..writeln('## Observaciones de la ficha')
+      ..writeln()
+      ..writeln(student.notes.isEmpty ? '_Sin observaciones._' : student.notes)
+      ..writeln();
+    _markdownSection(out, 'Línea de tiempo e historial', timeline, (row) => '**${_md(row['event_date'])} · ${_md(row['event_type'])}**\n\n${_md(row['title'])}\n\n${_md(row['description'])}'));
+    _markdownSection(out, 'Tutores legales y contactos', contacts, (row) => '**${_md(row['name'])} · ${_md(row['relationship'])}**\n\nTeléfono: ${_md(row['phone'])} · Correo: ${_md(row['email'])}\n\nRol legal: ${_md(row['legal_role'])}\n\n${_md(row['notes'])}'));
+    _markdownSection(out, 'Comunicaciones y seguimiento', communications, (row) => '**${_md(row['communication_date'])} · ${_md(row['channel'])} · ${_md(row['recipient'])}**\n\nEstado: ${_md(row['status'])}\n\n${_md(row['summary'])}\n\nAcuerdos: ${_md(row['agreements'])}'));
+    _markdownSection(out, 'Versiones de documentos', documents, (row) => '**${_md(row['title'])} · v${_md(row['version'])}**\n\nTipo: ${_md(row['document_type'])} · Estado: ${_md(row['status'])}\n\nRuta local: `${row['file_path'] ?? ''}`\n\nHash SHA-256: `${row['sha256'] ?? ''}`'));
+    _markdownSection(out, 'Evaluación psicopedagógica', evaluations, (row) => '**${_md(row['instrument'])} · ${_md(row['area'])}**\n\nDirecta: ${_md(row['direct_score'])} · Escalar: ${_md(row['scaled_score'])} · Percentil: ${_md(row['percentile'])}\n\n${_md(row['notes'])}'));
+    _markdownSection(out, 'Protocolos y actuaciones', protocols, (row) => '**${_md(row['protocol_type'])} · ${_md(row['phase'])} · ${_md(row['status'])}**\n\n${_md(row['notes'])}'));
+    _markdownSection(out, 'Absentismo', absences, (row) => '**${_md(row['absence_date'])} · ${_md(row['classification'])} · ${_md(row['minutes'])} minutos**\n\n${_md(row['notes'])}'));
+    _markdownSection(out, 'Intervenciones grupales', groups, (row) => '**${_md(row['session_date'])} · ${_md(row['program'])} · ${_md(row['attendance'])}**\n\n${_md(row['observation'])}\n\nMaterial: ${_md(row['material'])}'));
+    out.writeln('\n---\n\nDocumento generado localmente. Contiene datos sensibles y debe conservarse en una ubicación protegida.');
+    return _saveText('informe_caso_${_safe(student.name)}.md', out.toString());
+  }
+
+  Future<Uri?> exportStudentCaseCsv({required Student student, required List<Map<String, Object?>> timeline, required List<Map<String, Object?>> contacts, required List<Map<String, Object?>> communications, required List<Map<String, Object?>> documents, required List<Map<String, Object?>> evaluations, required List<Map<String, Object?>> protocols, required List<Map<String, Object?>> absences, required List<Map<String, Object?>> groups}) {
+    final rows = <List<Object?>>[
+      ['seccion', 'id', 'fecha', 'titulo_o_tipo', 'detalle_1', 'detalle_2', 'estado', 'ruta_o_hash'],
+      ['ficha', student.id, '', student.name, student.course, student.birthDate, '', student.notes],
+      ...timeline.map((r) => ['actuacion', r['id'], r['event_date'], r['title'], r['event_type'], r['description'], '', '']),
+      ...contacts.map((r) => ['contacto', r['id'], '', r['name'], r['relationship'], '${r['phone']} · ${r['email']}', r['legal_role'], r['notes']]),
+      ...communications.map((r) => ['comunicacion', r['id'], r['communication_date'], r['channel'], r['recipient'], r['summary'], r['status'], r['agreements']]),
+      ...documents.map((r) => ['documento', r['id'], r['updated_at'], r['title'], r['document_type'], 'version ${r['version']}', r['status'], '${r['file_path'] ?? ''} · SHA-256 ${r['sha256'] ?? ''}']),
+      ...evaluations.map((r) => ['evaluacion', r['id'], r['applied_at'], r['instrument'], r['area'], 'Directa ${r['direct_score']} · Escalar ${r['scaled_score']}', r['percentile'], r['notes']]),
+      ...protocols.map((r) => ['protocolo', r['id'], r['updated_at'], r['protocol_type'], r['phase'], r['notes'], r['status'], '']),
+      ...absences.map((r) => ['absentismo', r['id'], r['absence_date'], r['classification'], '${r['minutes']} minutos', r['notes'], '', '']),
+      ...groups.map((r) => ['intervencion_grupal', r['id'], r['session_date'], r['program'], r['attendance'], r['observation'], '', r['material']]),
+    ];
+    final csv = rows.map((row) => row.map((value) => _csv(value)).join(';')).join('\r\n');
+    return _saveText('informe_caso_${_safe(student.name)}.csv', csv);
+  }
+
+  void _markdownSection(StringBuffer out, String title, List<Map<String, Object?>> rows, String Function(Map<String, Object?>) text) {
+    out.writeln('\n## $title\n');
+    if (rows.isEmpty) { out.writeln('_Sin registros._\n'); return; }
+    for (final row in rows) { out.writeln('${text(row)}\n'); }
+  }
+
+  String _md(Object? value) => '${value ?? ''}'.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
+  String _csv(Object? value) { final text = '${value ?? ''}'.replaceAll('"', '""').replaceAll('\r\n', '\n').replaceAll('\r', '\n'); return '"$text"'; }
+
   Future<Uint8List> buildStudentCasePdf({required Student student, required List<Map<String, Object?>> timeline, required List<Map<String, Object?>> contacts, required List<Map<String, Object?>> communications, required List<Map<String, Object?>> documents, required List<Map<String, Object?>> evaluations, required List<Map<String, Object?>> protocols, required List<Map<String, Object?>> absences, required List<Map<String, Object?>> groups, InstitutionalIdentity? identity}) async {
     final document = pw.Document();
     final logo = await _loadImage(identity?.logoPath);
