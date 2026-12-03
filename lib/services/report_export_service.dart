@@ -40,14 +40,14 @@ class ReportExportService {
       ..writeln()
       ..writeln(student.notes.isEmpty ? '_Sin observaciones._' : student.notes)
       ..writeln();
-    _markdownSection(out, 'Línea de tiempo e historial', timeline, (row) => '**${_md(row['event_date'])} · ${_md(row['event_type'])}**\n\n${_md(row['title'])}\n\n${_md(row['description'])}'));
-    _markdownSection(out, 'Tutores legales y contactos', contacts, (row) => '**${_md(row['name'])} · ${_md(row['relationship'])}**\n\nTeléfono: ${_md(row['phone'])} · Correo: ${_md(row['email'])}\n\nRol legal: ${_md(row['legal_role'])}\n\n${_md(row['notes'])}'));
-    _markdownSection(out, 'Comunicaciones y seguimiento', communications, (row) => '**${_md(row['communication_date'])} · ${_md(row['channel'])} · ${_md(row['recipient'])}**\n\nEstado: ${_md(row['status'])}\n\n${_md(row['summary'])}\n\nAcuerdos: ${_md(row['agreements'])}'));
-    _markdownSection(out, 'Versiones de documentos', documents, (row) => '**${_md(row['title'])} · v${_md(row['version'])}**\n\nTipo: ${_md(row['document_type'])} · Estado: ${_md(row['status'])}\n\nRuta local: `${row['file_path'] ?? ''}`\n\nHash SHA-256: `${row['sha256'] ?? ''}`'));
-    _markdownSection(out, 'Evaluación psicopedagógica', evaluations, (row) => '**${_md(row['instrument'])} · ${_md(row['area'])}**\n\nDirecta: ${_md(row['direct_score'])} · Escalar: ${_md(row['scaled_score'])} · Percentil: ${_md(row['percentile'])}\n\n${_md(row['notes'])}'));
-    _markdownSection(out, 'Protocolos y actuaciones', protocols, (row) => '**${_md(row['protocol_type'])} · ${_md(row['phase'])} · ${_md(row['status'])}**\n\n${_md(row['notes'])}'));
-    _markdownSection(out, 'Absentismo', absences, (row) => '**${_md(row['absence_date'])} · ${_md(row['classification'])} · ${_md(row['minutes'])} minutos**\n\n${_md(row['notes'])}'));
-    _markdownSection(out, 'Intervenciones grupales', groups, (row) => '**${_md(row['session_date'])} · ${_md(row['program'])} · ${_md(row['attendance'])}**\n\n${_md(row['observation'])}\n\nMaterial: ${_md(row['material'])}'));
+    _markdownSection(out, 'Línea de tiempo e historial', timeline, (row) => '**${_md(row['event_date'])} · ${_md(row['event_type'])}**\n\n${_md(row['title'])}\n\n${_md(row['description'])}');
+    _markdownSection(out, 'Tutores legales y contactos', contacts, (row) => '**${_md(row['name'])} · ${_md(row['relationship'])}**\n\nTeléfono: ${_md(row['phone'])} · Correo: ${_md(row['email'])}\n\nRol legal: ${_md(row['legal_role'])}\n\n${_md(row['notes'])}');
+    _markdownSection(out, 'Comunicaciones y seguimiento', communications, (row) => '**${_md(row['communication_date'])} · ${_md(row['channel'])} · ${_md(row['recipient'])}**\n\nEstado: ${_md(row['status'])}\n\n${_md(row['summary'])}\n\nAcuerdos: ${_md(row['agreements'])}');
+    _markdownSection(out, 'Versiones de documentos', documents, (row) => '**${_md(row['title'])} · v${_md(row['version'])}**\n\nTipo: ${_md(row['document_type'])} · Estado: ${_md(row['status'])}\n\nRuta local: `${row['file_path'] ?? ''}`\n\nHash SHA-256: `${row['sha256'] ?? ''}`');
+    _markdownSection(out, 'Evaluación psicopedagógica', evaluations, (row) => '**${_md(row['instrument'])} · ${_md(row['area'])}**\n\nDirecta: ${_md(row['direct_score'])} · Escalar: ${_md(row['scaled_score'])} · Percentil: ${_md(row['percentile'])}\n\n${_md(row['notes'])}');
+    _markdownSection(out, 'Protocolos y actuaciones', protocols, (row) => '**${_md(row['protocol_type'])} · ${_md(row['phase'])} · ${_md(row['status'])}**\n\n${_md(row['notes'])}');
+    _markdownSection(out, 'Absentismo', absences, (row) => '**${_md(row['absence_date'])} · ${_md(row['classification'])} · ${_md(row['minutes'])} minutos**\n\n${_md(row['notes'])}');
+    _markdownSection(out, 'Intervenciones grupales', groups, (row) => '**${_md(row['session_date'])} · ${_md(row['program'])} · ${_md(row['attendance'])}**\n\n${_md(row['observation'])}\n\nMaterial: ${_md(row['material'])}');
     out.writeln('\n---\n\nDocumento generado localmente. Contiene datos sensibles y debe conservarse en una ubicación protegida.');
     return _saveText('informe_caso_${_safe(student.name)}.md', out.toString());
   }
