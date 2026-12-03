@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:crypto/crypto.dart';
 
 import '../db/encrypted_database.dart';
 import '../db/orientation_repository.dart';
@@ -74,10 +75,10 @@ class _RecordsPageState extends State<RecordsPage> {
       final rows = spreadsheet ? await _importer.spreadsheetRows(documentBytes, file.name) : const <List<String>>[];
       if (spreadsheet && !await _previewSpreadsheet(rows, file.name)) return;
       final mapped = spreadsheet ? await _mapSpreadsheet(rows) : null;
-      final draft = extension == 'pdf' ? _importer.reviewText('', extension) : (mapped == null || mapped.trim().isEmpty ? await _importer.extract(documentBytes, file.name) : _importer.reviewText(mapped, extension));
+      final draft = extension == 'pdf' || mapped == null || mapped.trim().isEmpty ? await _importer.extract(documentBytes, file.name) : _importer.reviewText(mapped, extension);
       if (!mounted) return;
       String studentId = students.first.id;
-      final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Revisión de importación'), content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [DropdownButtonFormField<String>(value: studentId, decoration: const InputDecoration(labelText: 'Ficha que se cubrirá'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text('${item.name} · ${item.id.substring(0, 8)}'))).toList(), onChanged: (value) { if (value != null) setDialog(() => studentId = value); }), Text('Formato: ${draft.sourceFormat}. Revisa los datos antes de guardarlos.', style: Theme.of(context).textTheme.bodySmall), if (draft.sourceFormat == 'pdf') const ListTile(leading: Icon(Icons.picture_as_pdf, color: Colors.orange), title: Text('PDF guardado como documento adjunto'), subtitle: Text('La extracción automática de texto PDF no está disponible en esta versión. Comprueba el contenido manualmente.')), ...draft.fields.map((field) => ListTile(dense: true, leading: Icon(field.confidence >= .75 ? Icons.check_circle : Icons.help_outline, color: field.confidence >= .75 ? Colors.green : Colors.orange), title: Text(field.label), subtitle: Text('${field.value}\nConfianza: ${(field.confidence * 100).round()}% · ${field.origin}')))]))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar revisado'))]))) ?? false;
+      final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(title: const Text('Revisión de importación'), content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [DropdownButtonFormField<String>(value: studentId, decoration: const InputDecoration(labelText: 'Ficha que se cubrirá'), items: students.map((item) => DropdownMenuItem(value: item.id, child: Text('${item.name} · ${item.id.substring(0, 8)}'))).toList(), onChanged: (value) { if (value != null) setDialog(() => studentId = value); }), Text('Formato: ${draft.sourceFormat}. Los datos detectados son propuestas y deben comprobarse antes de guardar.', style: Theme.of(context).textTheme.bodySmall), if (draft.sourceFormat == 'pdf') const ListTile(leading: Icon(Icons.picture_as_pdf, color: Colors.orange), title: Text('Texto PDF extraído para revisión'), subtitle: Text('Los PDF escaneados sin capa de texto no generan propuestas automáticamente.')), ...draft.fields.map((field) => ListTile(dense: true, leading: Icon(field.confidence >= .75 ? Icons.check_circle : Icons.help_outline, color: field.confidence >= .75 ? Colors.green : Colors.orange), title: Text(field.label), subtitle: Text('${field.value}\nConfianza: ${(field.confidence * 100).round()}% · ${field.origin}')))]))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar revisado'))]))) ?? false;
       if (!accepted || !mounted) return;
       final current = students.firstWhere((item) => item.id == studentId);
       TemplateFieldProposal field(String key) => draft.fields.firstWhere((item) => item.key == key);
@@ -86,7 +87,7 @@ class _RecordsPageState extends State<RecordsPage> {
       final importedBirth = field('birthDate');
       final importedCourse = field('course');
       _repo.updateStudent(Student(id: current.id, name: importedName.confidence >= .75 ? importedName.value : current.name, groupId: current.groupId, birthDate: importedBirth.confidence >= .75 ? importedBirth.value : current.birthDate, course: importedCourse.confidence >= .75 ? importedCourse.value : current.course, notes: '${current.notes}\n$importedNotes'.trim(), attentionLevel: current.attentionLevel, photoPath: current.photoPath));
-      _repo.createDocumentVersion(studentId: current.id, type: draft.sourceFormat, title: file.name, path: await _storage.relativePath(storedDocument.path));
+      _repo.createDocumentVersion(studentId: current.id, type: draft.sourceFormat, title: file.name, path: await _storage.relativePath(storedDocument.path), sha256: sha256.convert(documentBytes).toString());
       setState(() {});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Datos importados y guardados tras revisión.')));
     } on UnsupportedError catch (error) {

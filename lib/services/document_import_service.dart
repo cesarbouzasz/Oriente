@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import '../models/orientation_models.dart';
 
@@ -64,7 +65,14 @@ class DocumentImportService {
         text = utf8.decode(bytes, allowMalformed: true);
         break;
       case 'pdf':
-        throw UnsupportedError('La extracción de texto PDF requiere un motor PDF nativo. Puedes importar el PDF como documento y revisar sus datos manualmente.');
+        final document = PdfDocument(inputBytes: bytes);
+        try {
+          text = PdfTextExtractor(document).extractText();
+        } finally {
+          document.dispose();
+        }
+        if (text.trim().isEmpty) throw UnsupportedError('El PDF no contiene texto extraíble. Si es un escaneo, revisa sus datos manualmente o utiliza OCR externo sin enviar datos sensibles.');
+        break;
       default:
         throw UnsupportedError('Formato .$extension no compatible. Usa DOCX, ODT, XLSX, ODS, PDF, TXT, MD o CSV.');
     }
