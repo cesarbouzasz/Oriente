@@ -15,6 +15,14 @@ class AgendaToolbar extends StatelessWidget {
   final VoidCallback onExport;
   final VoidCallback onImport;
 
+  void _clear() {
+    onStatus(null);
+    onProfessional('');
+    onCenter('');
+    onGroup('');
+    onResource('');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -29,16 +37,20 @@ class AgendaToolbar extends StatelessWidget {
               value: status,
               hint: const Text('Estado'),
               items: const [
-                DropdownMenuItem<String?>(value: null, child: Text('Todos')),
+                DropdownMenuItem<String?>(value: null, child: Text('Todos los estados')),
                 DropdownMenuItem(value: 'pending', child: Text('Pendientes')),
                 DropdownMenuItem(value: 'confirmed', child: Text('Confirmadas')),
+                DropdownMenuItem(value: 'completed', child: Text('Realizadas')),
+                DropdownMenuItem(value: 'cancelled', child: Text('Canceladas')),
+                DropdownMenuItem(value: 'no_show', child: Text('No presentados')),
               ],
               onChanged: onStatus,
             ),
             _field('Profesional', professional, onProfessional),
             _field('Centro', center, onCenter),
             _field('Grupo', group, onGroup),
-            _field('Recurso', resource, onResource),
+            _field('Recurso / despacho', resource, onResource),
+            OutlinedButton.icon(onPressed: _clear, icon: const Icon(Icons.clear_all), label: const Text('Limpiar filtros')),
             OutlinedButton.icon(onPressed: onExport, icon: const Icon(Icons.download), label: const Text('Exportar ICS')),
             OutlinedButton.icon(onPressed: onImport, icon: const Icon(Icons.upload), label: const Text('Importar ICS')),
           ],
@@ -47,7 +59,5 @@ class AgendaToolbar extends StatelessWidget {
     );
   }
 
-  Widget _field(String label, String value, ValueChanged<String> changed) {
-    return SizedBox(width: 130, child: TextFormField(initialValue: value, decoration: InputDecoration(labelText: label, isDense: true), onChanged: changed));
-  }
+  Widget _field(String label, String value, ValueChanged<String> changed) => SizedBox(width: label.startsWith('Recurso') ? 170 : 130, child: TextFormField(initialValue: value, decoration: InputDecoration(labelText: label, isDense: true, suffixIcon: value.isEmpty ? null : const Icon(Icons.filter_alt, size: 16)), onChanged: changed));
 }
