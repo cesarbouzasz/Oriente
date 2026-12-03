@@ -39,5 +39,50 @@ class _ServiceTypesPageState extends State<ServiceTypesPage> {
   Future<void> _delete(OrientationServiceType item) async { final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Borrar tipo de sesión'), content: Text('¿Borrar “${item.name}”?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Borrar'))])) ?? false; if (ok) { _repo.deleteServiceType(item.id); if (mounted) setState(() {}); } }
 
   @override
-  Widget build(BuildContext context) { final items = _repo.serviceTypes(); return Scaffold(appBar: AppBar(title: const Text('Tipos de sesión'), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)), actions: [IconButton(onPressed: () => _edit(), icon: const Icon(Icons.add))]), body: ListView(padding: const EdgeInsets.all(20), children: [const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Cada tipo de sesión puede tener duración, recordatorio y un formulario propio. Los campos se guardan en SQLCipher y sus cambios quedan auditados.'))), const SizedBox(height: 12), ...items.map((item) { final fields = _repo.serviceFields(item.id); return Card(child: ExpansionTile(title: Text(item.name), subtitle: Text('${item.durationMinutes} min · recordatorio ${item.reminderMinutes} min · ${item.confidential ? 'Confidencial' : 'Normal'}'), leading: const Icon(Icons.tune), trailing: Wrap(children: [IconButton(onPressed: () => _edit(item), icon: const Icon(Icons.edit_outlined)), IconButton(onPressed: () => _delete(item), icon: const Icon(Icons.delete_outline))]), children: [if (fields.isEmpty) const ListTile(title: Text('Sin campos configurables todavía.')) else ...fields.map((field) => ListTile(dense: true, leading: const Icon(Icons.input), title: Text(field.label), subtitle: Text('${field.type}${field.required ? ' · obligatorio' : ''}${field.confidential ? ' · confidencial' : ''}'), trailing: Wrap(children: [IconButton(onPressed: () => _editField(item.id, field), icon: const Icon(Icons.edit_outlined)), IconButton(onPressed: () => _deleteField(field), icon: const Icon(Icons.delete_outline))]))), ListTile(leading: const Icon(Icons.add), title: const Text('Añadir campo'), onTap: () => _editField(item.id))])); }), FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Añadir tipo de sesión'))]); }
+  Widget build(BuildContext context) {
+    final items = _repo.serviceTypes();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Tipos de sesión'),
+        leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
+        actions: [IconButton(onPressed: () => _edit(), icon: const Icon(Icons.add))],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Cada tipo de sesión puede tener duración, recordatorio y un formulario propio. Los campos se guardan en SQLCipher y sus cambios quedan auditados.'))),
+          const SizedBox(height: 12),
+          ...items.map((item) {
+            final fields = _repo.serviceFields(item.id);
+            return Card(
+              child: ExpansionTile(
+                leading: const Icon(Icons.tune),
+                title: Text(item.name),
+                subtitle: Text('${item.durationMinutes} min · recordatorio ${item.reminderMinutes} min · ${item.confidential ? 'Confidencial' : 'Normal'}'),
+                trailing: Wrap(children: [
+                  IconButton(onPressed: () => _edit(item), icon: const Icon(Icons.edit_outlined)),
+                  IconButton(onPressed: () => _delete(item), icon: const Icon(Icons.delete_outline)),
+                ]),
+                children: [
+                  if (fields.isEmpty) const ListTile(title: Text('Sin campos configurables todavía.')),
+                  ...fields.map((field) => ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.input),
+                    title: Text(field.label),
+                    subtitle: Text('${field.type}${field.required ? ' · obligatorio' : ''}${field.confidential ? ' · confidencial' : ''}'),
+                    trailing: Wrap(children: [
+                      IconButton(onPressed: () => _editField(item.id, field), icon: const Icon(Icons.edit_outlined)),
+                      IconButton(onPressed: () => _deleteField(field), icon: const Icon(Icons.delete_outline)),
+                    ]),
+                  )),
+                  ListTile(leading: const Icon(Icons.add), title: const Text('Añadir campo'), onTap: () => _editField(item.id)),
+                ],
+              ),
+            );
+          }),
+          FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Añadir tipo de sesión')),
+        ],
+      ),
+    );
+  }
 }
