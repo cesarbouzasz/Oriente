@@ -16,15 +16,17 @@ class OrientationRepository {
   String createCenter({required String name, String address = '', String photoPath = ''}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO centers(id, name, address, photo_path, created_at) VALUES (?, ?, ?, ?, ?)', [id, name.trim(), address.trim(), photoPath, DateTime.now().toUtc().toIso8601String()]);
+    logAudit(eventType: 'created', entityType: 'center', entityId: id, details: name.trim());
     return id;
   }
 
-  void updateCenter({required String id, required String name, required String address, String? photoPath}) => _db.execute(photoPath == null ? 'UPDATE centers SET name = ?, address = ? WHERE id = ?' : 'UPDATE centers SET name = ?, address = ?, photo_path = ? WHERE id = ?', photoPath == null ? [name.trim(), address.trim(), id] : [name.trim(), address.trim(), photoPath, id]);
-  void deleteCenter(String id) => _db.execute('DELETE FROM centers WHERE id = ?', [id]);
+  void updateCenter({required String id, required String name, required String address, String? photoPath}) { _db.execute(photoPath == null ? 'UPDATE centers SET name = ?, address = ? WHERE id = ?' : 'UPDATE centers SET name = ?, address = ?, photo_path = ? WHERE id = ?', photoPath == null ? [name.trim(), address.trim(), id] : [name.trim(), address.trim(), photoPath, id]); logAudit(eventType: 'updated', entityType: 'center', entityId: id, details: name.trim()); }
+  void deleteCenter(String id) { _db.execute('DELETE FROM centers WHERE id = ?', [id]); logAudit(eventType: 'deleted', entityType: 'center', entityId: id); }
 
   String createGroup({required String centerId, required String name}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO groups(id, center_id, name, created_at) VALUES (?, ?, ?, ?)', [id, centerId, name.trim(), DateTime.now().toUtc().toIso8601String()]);
+    logAudit(eventType: 'created', entityType: 'group', entityId: id, details: name.trim());
     return id;
   }
 
@@ -38,11 +40,12 @@ class OrientationRepository {
   String createStudent({required String name, required String groupId, String birthDate = '', String course = '', String notes = '', int attentionLevel = 0, String photoPath = ''}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO students(id, group_id, name, birth_date, course, notes, attention_level, photo_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, groupId, name.trim(), birthDate, course, notes, attentionLevel.clamp(0, 2), photoPath, DateTime.now().toUtc().toIso8601String()]);
+    logAudit(eventType: 'created', entityType: 'student', entityId: id, details: name.trim());
     return id;
   }
 
-  void updateStudent(Student student) => _db.execute('UPDATE students SET group_id = ?, name = ?, birth_date = ?, course = ?, notes = ?, attention_level = ?, photo_path = ? WHERE id = ?', [student.groupId, student.name.trim(), student.birthDate, student.course, student.notes, student.attentionLevel.clamp(0, 2), student.photoPath, student.id]);
-  void deleteStudent(String id) => _db.execute('DELETE FROM students WHERE id = ?', [id]);
+  void updateStudent(Student student) { _db.execute('UPDATE students SET group_id = ?, name = ?, birth_date = ?, course = ?, notes = ?, attention_level = ?, photo_path = ? WHERE id = ?', [student.groupId, student.name.trim(), student.birthDate, student.course, student.notes, student.attentionLevel.clamp(0, 2), student.photoPath, student.id]); logAudit(eventType: 'updated', entityType: 'student', entityId: student.id, details: student.name.trim()); }
+  void deleteStudent(String id) { _db.execute('DELETE FROM students WHERE id = ?', [id]); logAudit(eventType: 'deleted', entityType: 'student', entityId: id); }
 
   List<Professional> professionals({String query = '', String? centerId, int? attentionLevel}) {
     final rows = _db.select('SELECT id, name, center_id, role, notes, attention_level FROM professionals WHERE (name LIKE ? OR role LIKE ? OR notes LIKE ?) COLLATE NOCASE AND (? IS NULL OR center_id = ?) AND (? IS NULL OR attention_level = ?) ORDER BY name LIMIT 200', ['%$query%', '%$query%', '%$query%', centerId, centerId, attentionLevel, attentionLevel]);
@@ -51,12 +54,13 @@ class OrientationRepository {
 
   String createProfessional({required String name, required String centerId, required String role, String notes = '', int attentionLevel = 0}) {
     final id = _uuid.v4();
-    _db.execute('INSERT INTO professionals(id, name, center_id, role, notes, attention_level) VALUES (?, ?, ?, ?, ?, ?)', [id, centerId, name.trim(), role.trim(), notes, attentionLevel.clamp(0, 2)]);
+    _db.execute('INSERT INTO professionals(id, name, center_id, role, notes, attention_level) VALUES (?, ?, ?, ?, ?, ?)', [id, name.trim(), centerId, role.trim(), notes, attentionLevel.clamp(0, 2)]);
+    logAudit(eventType: 'created', entityType: 'professional', entityId: id, details: name.trim());
     return id;
   }
 
-  void updateProfessional(Professional professional) => _db.execute('UPDATE professionals SET center_id = ?, name = ?, role = ?, notes = ?, attention_level = ? WHERE id = ?', [professional.centerId, professional.name.trim(), professional.role.trim(), professional.notes, professional.attentionLevel.clamp(0, 2), professional.id]);
-  void deleteProfessional(String id) => _db.execute('DELETE FROM professionals WHERE id = ?', [id]);
+  void updateProfessional(Professional professional) { _db.execute('UPDATE professionals SET center_id = ?, name = ?, role = ?, notes = ?, attention_level = ? WHERE id = ?', [professional.centerId, professional.name.trim(), professional.role.trim(), professional.notes, professional.attentionLevel.clamp(0, 2), professional.id]); logAudit(eventType: 'updated', entityType: 'professional', entityId: professional.id, details: professional.name.trim()); }
+  void deleteProfessional(String id) { _db.execute('DELETE FROM professionals WHERE id = ?', [id]); logAudit(eventType: 'deleted', entityType: 'professional', entityId: id); }
 
   List<OrientationAppointment> appointments({DateTime? from, DateTime? to, String? professionalId, String? centerId, String? groupId, String? resource, String? status}) {
     final rows = _db.select('SELECT id, title, event_date, end_date, student_id, professional_id, center_id, group_id, resource, status, color, recurrence, reminder_minutes, notes FROM orientation_events WHERE event_date >= ? AND event_date < ? AND (? IS NULL OR professional_id = ?) AND (? IS NULL OR center_id = ?) AND (? IS NULL OR group_id = ?) AND (? IS NULL OR resource = ?) AND (? IS NULL OR status = ?) ORDER BY event_date', [(from ?? DateTime(2000)).toUtc().toIso8601String(), (to ?? DateTime(2100)).toUtc().toIso8601String(), professionalId, professionalId, centerId, centerId, groupId, groupId, resource, resource, status, status]);
@@ -66,11 +70,12 @@ class OrientationRepository {
   String createAppointment({required String title, required DateTime date, DateTime? end, String? studentId, String? professionalId, String? centerId, String? groupId, String resource = '', String status = 'pending', int color = 0, String recurrence = '', int reminderMinutes = 60, String notes = ''}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO orientation_events(id, title, event_date, end_date, student_id, professional_id, center_id, group_id, resource, status, color, recurrence, reminder_minutes, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, title.trim(), date.toUtc().toIso8601String(), end?.toUtc().toIso8601String(), studentId, professionalId, centerId, groupId, resource, status, color.clamp(0, 8), recurrence, reminderMinutes.clamp(0, 10080), notes]);
+    logAudit(eventType: 'created', entityType: 'appointment', entityId: id, details: '$title · $status');
     return id;
   }
 
-  void updateAppointment(OrientationAppointment item) => _db.execute('UPDATE orientation_events SET title = ?, event_date = ?, end_date = ?, student_id = ?, professional_id = ?, center_id = ?, group_id = ?, resource = ?, status = ?, color = ?, recurrence = ?, reminder_minutes = ?, notes = ? WHERE id = ?', [item.title, item.date.toUtc().toIso8601String(), item.end?.toUtc().toIso8601String(), item.studentId, item.professionalId, item.centerId, item.groupId, item.resource, item.status, item.color, item.recurrence, item.reminderMinutes, item.notes, item.id]);
-  void deleteAppointment(String id) => _db.execute('DELETE FROM orientation_events WHERE id = ?', [id]);
+  void updateAppointment(OrientationAppointment item) { _db.execute('UPDATE orientation_events SET title = ?, event_date = ?, end_date = ?, student_id = ?, professional_id = ?, center_id = ?, group_id = ?, resource = ?, status = ?, color = ?, recurrence = ?, reminder_minutes = ?, notes = ? WHERE id = ?', [item.title, item.date.toUtc().toIso8601String(), item.end?.toUtc().toIso8601String(), item.studentId, item.professionalId, item.centerId, item.groupId, item.resource, item.status, item.color, item.recurrence, item.reminderMinutes, item.notes, item.id]); logAudit(eventType: 'updated', entityType: 'appointment', entityId: item.id, details: '${item.title} · ${item.status}'); }
+  void deleteAppointment(String id) { _db.execute('DELETE FROM orientation_events WHERE id = ?', [id]); logAudit(eventType: 'deleted', entityType: 'appointment', entityId: id); }
   bool hasOverlap({required DateTime start, required DateTime end, String? professionalId, String? resource, String? excludeId}) => _db.select('SELECT id FROM orientation_events WHERE id != ? AND (? IS NULL OR professional_id = ?) AND (? = \'\' OR resource = ?) AND event_date < ? AND COALESCE(end_date, event_date) > ? LIMIT 1', [excludeId ?? '', professionalId, professionalId, resource ?? '', resource ?? '', end.toUtc().toIso8601String(), start.toUtc().toIso8601String()]).isNotEmpty;
 
   List<OrientatorNote> notes({bool includeDone = true}) {
@@ -82,22 +87,24 @@ class OrientationRepository {
     final id = _uuid.v4();
     final now = DateTime.now().toUtc().toIso8601String();
     _db.execute('INSERT INTO orientator_notes(id, title, body, color, done, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)', [id, title.trim(), body.trim(), color.clamp(0, 4), now, now]);
+    logAudit(eventType: 'created', entityType: 'orientator_note', entityId: id, details: title.trim());
     return id;
   }
 
-  void updateNote(OrientatorNote note) => _db.execute('UPDATE orientator_notes SET title = ?, body = ?, color = ?, done = ?, updated_at = ? WHERE id = ?', [note.title.trim(), note.body.trim(), note.color.clamp(0, 4), note.done ? 1 : 0, DateTime.now().toUtc().toIso8601String(), note.id]);
-  void deleteNote(String id) => _db.execute('DELETE FROM orientator_notes WHERE id = ?', [id]);
+  void updateNote(OrientatorNote note) { _db.execute('UPDATE orientator_notes SET title = ?, body = ?, color = ?, done = ?, updated_at = ? WHERE id = ?', [note.title.trim(), note.body.trim(), note.color.clamp(0, 4), note.done ? 1 : 0, DateTime.now().toUtc().toIso8601String(), note.id]); logAudit(eventType: 'updated', entityType: 'orientator_note', entityId: note.id, details: note.title.trim()); }
+  void deleteNote(String id) { _db.execute('DELETE FROM orientator_notes WHERE id = ?', [id]); logAudit(eventType: 'deleted', entityType: 'orientator_note', entityId: id); }
 
   List<OrientationServiceType> serviceTypes() => _db.select('SELECT id, name, duration_minutes, confidential, reminder_minutes, template_path FROM service_types ORDER BY name').map((r) => OrientationServiceType(id: r['id'] as String, name: r['name'] as String, durationMinutes: r['duration_minutes'] as int, confidential: (r['confidential'] as int) == 1, reminderMinutes: r['reminder_minutes'] as int, templatePath: r['template_path'] as String)).toList();
 
   String createServiceType({required String name, int durationMinutes = 60, bool confidential = true, int reminderMinutes = 60, String templatePath = ''}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO service_types(id, name, duration_minutes, confidential, reminder_minutes, template_path) VALUES (?, ?, ?, ?, ?, ?)', [id, name.trim(), durationMinutes, confidential ? 1 : 0, reminderMinutes, templatePath]);
+    logAudit(eventType: 'created', entityType: 'service_type', entityId: id, details: name.trim());
     return id;
   }
 
-  void updateServiceType({required String id, required String name, int durationMinutes = 60, bool confidential = true, int reminderMinutes = 60, String templatePath = ''}) => _db.execute('UPDATE service_types SET name = ?, duration_minutes = ?, confidential = ?, reminder_minutes = ?, template_path = ? WHERE id = ?', [name.trim(), durationMinutes.clamp(1, 1440), confidential ? 1 : 0, reminderMinutes.clamp(0, 10080), templatePath, id]);
-  void deleteServiceType(String id) => _db.execute('DELETE FROM service_types WHERE id = ?', [id]);
+  void updateServiceType({required String id, required String name, int durationMinutes = 60, bool confidential = true, int reminderMinutes = 60, String templatePath = ''}) { _db.execute('UPDATE service_types SET name = ?, duration_minutes = ?, confidential = ?, reminder_minutes = ?, template_path = ? WHERE id = ?', [name.trim(), durationMinutes.clamp(1, 1440), confidential ? 1 : 0, reminderMinutes.clamp(0, 10080), templatePath, id]); logAudit(eventType: 'updated', entityType: 'service_type', entityId: id, details: name.trim()); }
+  void deleteServiceType(String id) { _db.execute('DELETE FROM service_types WHERE id = ?', [id]); logAudit(eventType: 'deleted', entityType: 'service_type', entityId: id); }
 
   void addServiceField({required String serviceTypeId, required String label, required String type, bool required = false, bool confidential = true, String options = ''}) => _db.execute('INSERT INTO service_form_fields(id, service_type_id, label, field_type, required, confidential, options) VALUES (?, ?, ?, ?, ?, ?, ?)', [_uuid.v4(), serviceTypeId, label.trim(), type, required ? 1 : 0, confidential ? 1 : 0, options]);
 
@@ -143,7 +150,7 @@ class OrientationRepository {
   List<Map<String, Object?>> documentVersions(String studentId) => _rows('SELECT id, student_id, document_type, title, version, status, file_path, created_at, updated_at, template_id, template_community, content_json, sha256 FROM document_versions WHERE student_id = ? ORDER BY updated_at DESC', [studentId]);
   List<Map<String, Object?>> allDocumentVersions() => _rows('SELECT id, student_id, document_type, title, version, status, file_path, sha256 FROM document_versions WHERE file_path <> \'\' ORDER BY updated_at DESC');
   List<Map<String, Object?>> documentVersionHistory({required String studentId, required String type, required String title}) => _rows('SELECT id, student_id, document_type, title, version, status, file_path, created_at, updated_at, parent_version_id, template_id, template_community, content_json, sha256 FROM document_versions WHERE student_id = ? AND document_type = ? AND title = ? ORDER BY version', [studentId, type, title]);
-  void addDocumentVersion({required String studentId, required String type, required String title, required int version, required String status, String path = ''}) => _db.execute('INSERT INTO document_versions(id, student_id, document_type, title, version, status, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [_uuid.v4(), studentId, type, title, version, status, path, DateTime.now().toUtc().toIso8601String(), DateTime.now().toUtc().toIso8601String()]);
+  void addDocumentVersion({required String studentId, required String type, required String title, required int version, required String status, String path = ''}) { final id = _uuid.v4(); _db.execute('INSERT INTO document_versions(id, student_id, document_type, title, version, status, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, studentId, type, title, version, status, path, DateTime.now().toUtc().toIso8601String(), DateTime.now().toUtc().toIso8601String()]); logAudit(eventType: 'created', entityType: 'document_version', entityId: id, details: '$type · v$version'); }
   void addSignedDocumentVersion({required String studentId, required String type, required String title, required int version, required String path, required String profileId, required String subject, required String sha256}) => _db.execute("INSERT INTO document_versions(id, student_id, document_type, title, version, status, file_path, created_at, updated_at, signature_status, signature_profile_id, signature_subject, signed_at, sha256) VALUES (?, ?, ?, ?, ?, 'signed', ?, ?, ?, 'pades-bes', ?, ?, ?, ?)", [_uuid.v4(), studentId, type, title, version, path, DateTime.now().toUtc().toIso8601String(), DateTime.now().toUtc().toIso8601String(), profileId, subject, DateTime.now().toUtc().toIso8601String(), sha256]);
   void updateDocumentFile({required String id, required String path, required String sha256}) { _db.execute('UPDATE document_versions SET file_path = ?, sha256 = ?, updated_at = ? WHERE id = ?', [path, sha256, DateTime.now().toUtc().toIso8601String(), id]); logAudit(eventType: 'document_file_relinked', entityType: 'document_version', entityId: id, details: '$path · SHA-256 $sha256'); }
   void setDocumentStatus(String id, String status) => transitionDocumentStatus(id: id, status: status);
