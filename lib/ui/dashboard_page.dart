@@ -106,7 +106,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
       return Listener(onPointerDown: (_) => _resetLockTimer(), child: Theme(data: themed, child: Scaffold(
         appBar: AppBar(
           title: Text(strings.get('app')),
-          actions: [IconButton(onPressed: () => showSearch<void>(context: context, delegate: _GlobalSearchDelegate(widget.database)), tooltip: strings.get('search'))],
+          actions: [IconButton(onPressed: () => showSearch<void>(context: context, delegate: _GlobalSearchDelegate(widget.database)), icon: const Icon(Icons.search), tooltip: strings.get('search'))],
           bottom: PreferredSize(preferredSize: const Size.fromHeight(42), child: _topMenuBar()),
         ),
         drawer: _preferences.navigation == 'drawer' ? Drawer(child: SafeArea(child: ListView(children: [const DrawerHeader(child: Text('Navegación')), ..._drawerItems()]))) : null,
