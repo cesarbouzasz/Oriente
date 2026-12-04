@@ -19,6 +19,7 @@ import 'settings_page.dart';
 import 'service_types_page.dart';
 import 'login_page.dart';
 import 'student_case_page.dart';
+import 'local_document_viewer_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({required this.database, required this.databasePath, super.key});
@@ -176,6 +177,17 @@ class _GlobalSearchDelegate extends SearchDelegate<void> {
 
   OrientationRepository get repository => OrientationRepository(database);
 
+  Future<void> _openDocument(BuildContext context, Map<String, Object?> document) async {
+    close(context, null);
+    final studentId = document['student_id'] as String?;
+    final student = studentId == null ? null : repository.studentById(studentId);
+    if (student != null) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentCasePage(database: database, student: student)));
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => LocalDocumentViewerPage(row: document, database: database)));
+  }
+
   @override
   List<Widget>? buildActions(BuildContext context) => [
     if (query.isNotEmpty) IconButton(onPressed: () => query = '', icon: const Icon(Icons.clear), tooltip: 'Limpiar'),
@@ -209,7 +221,7 @@ class _GlobalSearchDelegate extends SearchDelegate<void> {
       ],
       if (documents.isNotEmpty) ...[
         const ListTile(title: Text('Documentos vinculados', style: TextStyle(fontWeight: FontWeight.bold))),
-        ...documents.map((document) => ListTile(leading: const Icon(Icons.description_outlined), title: Text('${document['title']}'), subtitle: Text('${document['document_type']} · ${document['status']} · ${document['file_path']}'), onTap: () { close(context, null); Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: database))); })),
+        ...documents.map((document) => ListTile(leading: const Icon(Icons.description_outlined), title: Text('${document['title']}'), subtitle: Text('${document['document_type']} · ${document['status']} · ${document['file_path']}'), onTap: () => _openDocument(context, document))),
       ],
     ]);
   }
@@ -341,6 +353,17 @@ class _OverviewPageState extends State<_OverviewPage> {
     _repository.logAudit(eventType: 'calendar_exported', entityType: 'agenda', details: 'Eventos exportados: ${_appointments.length}');
   }
 
+  Future<void> _exportCsv() async {
+    String csv(Object? value) => '"${'${value ?? ''}'.replaceAll('"', '""').replaceAll('\r\n', '\n').replaceAll('\r', '\n')}"';
+    final rows = <List<Object?>>[
+      ['id', 'titulo', 'inicio', 'fin', 'estado', 'recurso', 'recurrencia', 'recordatorio_minutos', 'notas'],
+      ..._appointments.map((event) => [event.id, event.title, event.date.toIso8601String(), event.end?.toIso8601String() ?? '', event.status, event.resource, event.recurrence, event.reminderMinutes, event.notes]),
+    ];
+    final bytes = Uint8List.fromList(utf8.encode(rows.map((row) => row.map(csv).join(';')).join('\r\n')));
+    await FilePicker.saveFile(fileName: 'agenda_cercano_oriente.csv', bytes: bytes);
+    _repository.logAudit(eventType: 'calendar_exported', entityType: 'agenda', details: 'CSV · eventos exportados: ${_appointments.length}');
+  }
+
   Future<void> _importIcs() async {
     final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['ics']);
     if (file == null) return;
@@ -366,7 +389,7 @@ class _OverviewPageState extends State<_OverviewPage> {
     return ListView(padding: const EdgeInsets.all(24), children: [
       agenda,
       const SizedBox(height: 16),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes]);
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onExportCsv: _exportCsv, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes]);
   });
 
   Widget _buildAgenda() {

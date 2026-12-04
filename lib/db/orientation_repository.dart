@@ -37,6 +37,13 @@ class OrientationRepository {
     return rows.map((r) => Student(id: r['id'] as String, name: r['name'] as String, groupId: r['group_id'] as String, birthDate: r['birth_date'] as String? ?? '', course: r['course'] as String? ?? '', notes: r['notes'] as String? ?? '', attentionLevel: (r['attention_level'] as int?) ?? 0, photoPath: r['photo_path'] as String? ?? '')).toList();
   }
 
+  Student? studentById(String id) {
+    final rows = _db.select('SELECT s.id, s.name, s.group_id, s.birth_date, s.course, s.notes, s.attention_level, s.photo_path FROM students s WHERE s.id = ? LIMIT 1', [id]);
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return Student(id: row['id'] as String, name: row['name'] as String, groupId: row['group_id'] as String, birthDate: row['birth_date'] as String? ?? '', course: row['course'] as String? ?? '', notes: row['notes'] as String? ?? '', attentionLevel: (row['attention_level'] as int?) ?? 0, photoPath: row['photo_path'] as String? ?? '');
+  }
+
   String createStudent({required String name, required String groupId, String birthDate = '', String course = '', String notes = '', int attentionLevel = 0, String photoPath = ''}) {
     final id = _uuid.v4();
     _db.execute('INSERT INTO students(id, group_id, name, birth_date, course, notes, attention_level, photo_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, groupId, name.trim(), birthDate, course, notes, attentionLevel.clamp(0, 2), photoPath, DateTime.now().toUtc().toIso8601String()]);
