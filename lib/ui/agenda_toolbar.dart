@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 class AgendaToolbar extends StatelessWidget {
-  const AgendaToolbar({super.key, this.status, required this.professional, required this.center, required this.group, required this.resource, required this.onStatus, required this.onProfessional, required this.onCenter, required this.onGroup, required this.onResource, required this.onExport, required this.onExportCsv, required this.onImport});
+  const AgendaToolbar({super.key, this.status, required this.student, required this.professional, required this.center, required this.group, required this.resource, required this.onStatus, required this.onStudent, required this.onProfessional, required this.onCenter, required this.onGroup, required this.onResource, required this.onExport, required this.onExportCsv, required this.onImport});
   final String? status;
+  final String student;
   final String professional;
   final String center;
   final String group;
   final String resource;
   final ValueChanged<String?> onStatus;
+  final ValueChanged<String> onStudent;
   final ValueChanged<String> onProfessional;
   final ValueChanged<String> onCenter;
   final ValueChanged<String> onGroup;
@@ -18,6 +20,7 @@ class AgendaToolbar extends StatelessWidget {
 
   void _clear() {
     onStatus(null);
+    onStudent('');
     onProfessional('');
     onCenter('');
     onGroup('');
@@ -48,6 +51,7 @@ class AgendaToolbar extends StatelessWidget {
               onChanged: onStatus,
             ),
             _field('Profesional', professional, onProfessional),
+            _field('Alumno o ID', student, onStudent),
             _field('Centro', center, onCenter),
             _field('Grupo', group, onGroup),
             _field('Recurso / despacho', resource, onResource),

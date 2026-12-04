@@ -249,6 +249,7 @@ class _OverviewPageState extends State<_OverviewPage> {
   DateTime _selectedDay = DateTime.now();
   List<OrientationAppointment> _appointments = const [];
   String? _statusFilter;
+  String _studentFilter = '';
   String _professionalFilter = '';
   String _centerFilter = '';
   String _groupFilter = '';
@@ -261,13 +262,13 @@ class _OverviewPageState extends State<_OverviewPage> {
     _mode = {'day': AgendaMode.day, 'month': AgendaMode.month}[widget.initialCalendar] ?? AgendaMode.week;
     final start = DateTime(_focusedDay.year, _focusedDay.month - 2);
     final end = DateTime(_focusedDay.year, _focusedDay.month + 3);
-    _appointments = _repository.appointments(from: start, to: end, status: _statusFilter, professionalId: _professionalFilter.isEmpty ? null : _professionalFilter, centerId: _centerFilter.isEmpty ? null : _centerFilter, groupId: _groupFilter.isEmpty ? null : _groupFilter, resource: _resourceFilter.isEmpty ? null : _resourceFilter);
+    _appointments = _repository.appointments(from: start, to: end, studentId: _studentFilter.isEmpty ? null : _studentFilter, status: _statusFilter, professionalId: _professionalFilter.isEmpty ? null : _professionalFilter, centerId: _centerFilter.isEmpty ? null : _centerFilter, groupId: _groupFilter.isEmpty ? null : _groupFilter, resource: _resourceFilter.isEmpty ? null : _resourceFilter);
   }
 
   void _reload() {
     final start = DateTime(_focusedDay.year, _focusedDay.month - 2);
     final end = DateTime(_focusedDay.year, _focusedDay.month + 3);
-    setState(() => _appointments = _repository.appointments(from: start, to: end, status: _statusFilter, professionalId: _professionalFilter.isEmpty ? null : _professionalFilter, centerId: _centerFilter.isEmpty ? null : _centerFilter, groupId: _groupFilter.isEmpty ? null : _groupFilter, resource: _resourceFilter.isEmpty ? null : _resourceFilter));
+    setState(() => _appointments = _repository.appointments(from: start, to: end, studentId: _studentFilter.isEmpty ? null : _studentFilter, status: _statusFilter, professionalId: _professionalFilter.isEmpty ? null : _professionalFilter, centerId: _centerFilter.isEmpty ? null : _centerFilter, groupId: _groupFilter.isEmpty ? null : _groupFilter, resource: _resourceFilter.isEmpty ? null : _resourceFilter));
   }
 
   @override
@@ -389,7 +390,7 @@ class _OverviewPageState extends State<_OverviewPage> {
     return ListView(padding: const EdgeInsets.all(24), children: [
       agenda,
       const SizedBox(height: 16),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onExportCsv: _exportCsv, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes]);
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, student: _studentFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onStudent: (value) { _studentFilter = value; _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onExportCsv: _exportCsv, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes]);
   });
 
   Widget _buildAgenda() {
