@@ -29,7 +29,7 @@ class Professional {
 }
 
 class OrientationAppointment {
-  const OrientationAppointment({required this.id, required this.title, required this.date, this.end, this.studentId, this.professionalId, this.centerId, this.groupId, this.resource = '', this.status = 'pending', this.color = 0, this.recurrence = '', this.reminderMinutes = 60, this.notes = ''});
+  const OrientationAppointment({required this.id, required this.title, required this.date, this.end, this.studentId, this.professionalId, this.centerId, this.groupId, this.studentName = '', this.professionalName = '', this.centerName = '', this.groupName = '', this.resource = '', this.status = 'pending', this.color = 0, this.recurrence = '', this.reminderMinutes = 60, this.notes = ''});
   final String id;
   final String title;
   final DateTime date;
@@ -38,6 +38,10 @@ class OrientationAppointment {
   final String? professionalId;
   final String? centerId;
   final String? groupId;
+  final String studentName;
+  final String professionalName;
+  final String centerName;
+  final String groupName;
   final String resource;
   final String status;
   final int color;
