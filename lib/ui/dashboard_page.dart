@@ -18,6 +18,7 @@ import 'records_pages.dart';
 import 'settings_page.dart';
 import 'service_types_page.dart';
 import 'login_page.dart';
+import 'student_case_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({required this.database, required this.databasePath, super.key});
@@ -105,7 +106,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
       return Listener(onPointerDown: (_) => _resetLockTimer(), child: Theme(data: themed, child: Scaffold(
         appBar: AppBar(
           title: Text(strings.get('app')),
-          actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.search), tooltip: strings.get('search'))],
+          actions: [IconButton(onPressed: () => showSearch<void>(context: context, delegate: _GlobalSearchDelegate(widget.database)), tooltip: strings.get('search'))],
           bottom: PreferredSize(preferredSize: const Size.fromHeight(42), child: _topMenuBar()),
         ),
         drawer: _preferences.navigation == 'drawer' ? Drawer(child: SafeArea(child: ListView(children: [const DrawerHeader(child: Text('Navegación')), ..._drawerItems()]))) : null,
@@ -167,6 +168,54 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
     NavigationRailDestination(icon: const Icon(Icons.school_outlined), label: Text(s.get('centers')), selectedIcon: const Icon(Icons.school)),
     NavigationRailDestination(icon: const Icon(Icons.settings_outlined), label: Text(s.get('settings')), selectedIcon: const Icon(Icons.settings)),
   ]; }
+}
+
+class _GlobalSearchDelegate extends SearchDelegate<void> {
+  _GlobalSearchDelegate(this.database) : super(searchFieldLabel: 'Buscar alumnos, centros, profesionales o documentos');
+  final EncryptedDatabase database;
+
+  OrientationRepository get repository => OrientationRepository(database);
+
+  @override
+  List<Widget>? buildActions(BuildContext context) => [
+    if (query.isNotEmpty) IconButton(onPressed: () => query = '', icon: const Icon(Icons.clear), tooltip: 'Limpiar'),
+  ];
+
+  @override
+  Widget? buildLeading(BuildContext context) => IconButton(onPressed: () => close(context, null), icon: const Icon(Icons.arrow_back), tooltip: 'Volver');
+
+  @override
+  Widget buildResults(BuildContext context) {
+    final term = query.trim();
+    if (term.isEmpty) return const Center(child: Text('Escribe un nombre, identificador, centro o texto documental.'));
+    final students = repository.students(query: term);
+    final centers = repository.centers(query: term);
+    final professionals = repository.professionals(query: term);
+    final documents = repository.allDocumentVersions().where((row) => row.values.any((value) => '${value ?? ''}'.toLowerCase().contains(term.toLowerCase()))).toList();
+    final total = students.length + centers.length + professionals.length + documents.length;
+    if (total == 0) return const Center(child: Text('No se han encontrado resultados.'));
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      if (students.isNotEmpty) ...[
+        const ListTile(title: Text('Alumnos', style: TextStyle(fontWeight: FontWeight.bold))),
+        ...students.map((student) => ListTile(leading: const Icon(Icons.school), title: Text(student.name), subtitle: Text('ID: ${student.id} · ${student.course.isEmpty ? student.groupId : student.course}'), onTap: () { close(context, null); Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentCasePage(database: database, student: student))); })),
+      ],
+      if (centers.isNotEmpty) ...[
+        const ListTile(title: Text('Centros', style: TextStyle(fontWeight: FontWeight.bold))),
+        ...centers.map((center) => ListTile(leading: const Icon(Icons.business), title: Text('${center['name']}'), subtitle: Text('ID: ${center['id']} · ${center['address'] ?? ''}'), onTap: () { close(context, null); Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: database))); })),
+      ],
+      if (professionals.isNotEmpty) ...[
+        const ListTile(title: Text('Profesionales', style: TextStyle(fontWeight: FontWeight.bold))),
+        ...professionals.map((professional) => ListTile(leading: const Icon(Icons.person_outline), title: Text(professional.name), subtitle: Text('${professional.role} · ID: ${professional.id}'), onTap: () { close(context, null); Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: database))); })),
+      ],
+      if (documents.isNotEmpty) ...[
+        const ListTile(title: Text('Documentos vinculados', style: TextStyle(fontWeight: FontWeight.bold))),
+        ...documents.map((document) => ListTile(leading: const Icon(Icons.description_outlined), title: Text('${document['title']}'), subtitle: Text('${document['document_type']} · ${document['status']} · ${document['file_path']}'), onTap: () { close(context, null); Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecordsPage(database: database))); })),
+      ],
+    ]);
+  }
+
+  @override
+  Widget buildSuggestions(BuildContext context) => buildResults(context);
 }
 
 enum AgendaMode { day, week, month }
