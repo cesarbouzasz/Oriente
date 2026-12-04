@@ -50,10 +50,10 @@ class AgendaToolbar extends StatelessWidget {
               ],
               onChanged: onStatus,
             ),
-            _field('Profesional', professional, onProfessional),
+            _field('Profesional o ID', professional, onProfessional),
             _field('Alumno o ID', student, onStudent),
-            _field('Centro', center, onCenter),
-            _field('Grupo', group, onGroup),
+            _field('Centro o ID', center, onCenter),
+            _field('Grupo o ID', group, onGroup),
             _field('Recurso / despacho', resource, onResource),
             OutlinedButton.icon(onPressed: _clear, icon: const Icon(Icons.clear_all), label: const Text('Limpiar filtros')),
             OutlinedButton.icon(onPressed: onExport, icon: const Icon(Icons.download), label: const Text('Exportar ICS')),
@@ -65,5 +65,5 @@ class AgendaToolbar extends StatelessWidget {
     );
   }
 
-  Widget _field(String label, String value, ValueChanged<String> changed) => SizedBox(width: label.startsWith('Recurso') ? 170 : 130, child: TextFormField(initialValue: value, decoration: InputDecoration(labelText: label, isDense: true, suffixIcon: value.isEmpty ? null : const Icon(Icons.filter_alt, size: 16)), onChanged: changed));
+  Widget _field(String label, String value, ValueChanged<String> changed) => SizedBox(width: label.startsWith('Recurso') ? 170 : 155, child: TextFormField(initialValue: value, decoration: InputDecoration(labelText: label, isDense: true, suffixIcon: value.isEmpty ? null : const Icon(Icons.filter_alt, size: 16)), onChanged: changed));
 }
