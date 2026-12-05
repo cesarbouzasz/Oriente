@@ -58,6 +58,17 @@ class BackupService {
     }
   }
 
+  Future<List<File>> listBackups(String directoryPath) async {
+    final directory = Directory(directoryPath);
+    if (!await directory.exists()) return <File>[];
+    final files = <File>[];
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is File && entity.path.endsWith('.cercano-oriente-backup.db')) files.add(entity);
+    }
+    files.sort((a, b) => b.path.compareTo(a.path));
+    return files;
+  }
+
   Future<void> restoreBackup({
     required String backupPath,
     required String databasePath,
