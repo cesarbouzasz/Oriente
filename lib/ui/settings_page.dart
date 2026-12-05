@@ -162,9 +162,35 @@ class _SettingsPageState extends State<SettingsPage> {
         entries.add({'file': file, 'valid': await _backup.verifyBackup(file.path), 'size': await file.length()});
       }
       if (!mounted) return;
-      await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Historial de backups'), content: SizedBox(width: 620, child: entries.isEmpty ? const Text('Todavía no hay copias portables.') : ListView.separated(shrinkWrap: true, itemCount: entries.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, index) { final file = entries[index]['file'] as File; final valid = entries[index]['valid'] as bool; final size = entries[index]['size'] as int; return ListTile(leading: Icon(valid ? Icons.verified : Icons.warning_amber, color: valid ? Colors.green : Colors.orange), title: Text(p.basename(file.path), maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text('${(size / 1024 / 1024).toStringAsFixed(2)} MB · ${valid ? 'SHA-256 correcto' : 'No verificado o manifiesto ausente'}'), trailing: Text(valid ? 'Válido' : 'Revisar', style: TextStyle(color: valid ? Colors.green : Colors.orange, fontWeight: FontWeight.w700))); })), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
+      await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Historial de backups'), content: SizedBox(width: 620, child: entries.isEmpty ? const Text('Todavía no hay copias portables.') : ListView.separated(shrinkWrap: true, itemCount: entries.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, index) { final file = entries[index]['file'] as File; final valid = entries[index]['valid'] as bool; final size = entries[index]['size'] as int; return ListTile(onTap: valid ? () { Navigator.pop(context); _restoreFromPath(file.path); } : null, leading: Icon(valid ? Icons.verified : Icons.warning_amber, color: valid ? Colors.green : Colors.orange), title: Text(p.basename(file.path), maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text('${(size / 1024 / 1024).toStringAsFixed(2)} MB · ${valid ? 'SHA-256 correcto' : 'No verificado o manifiesto ausente'}'), trailing: valid ? const Icon(Icons.restore) : Text('Revisar', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.w700))); })), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))]));
     } catch (error) {
       if (mounted) setState(() => _message = 'No se pudo leer el historial de backups: $error');
+    }
+  }
+
+  Future<void> _restoreFromPath(String backupPath) async {
+    final pinController = TextEditingController();
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Restaurar backup seleccionado'), content: Column(mainAxisSize: MainAxisSize.min, children: [Text('Se restaurará ${p.basename(backupPath)}.'), const SizedBox(height: 12), const Text('Antes se creará una copia de emergencia de la base actual.'), const SizedBox(height: 12), TextField(controller: pinController, obscureText: true, keyboardType: TextInputType.number, maxLength: 5, decoration: const InputDecoration(labelText: 'PIN de 5 dígitos'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar'))])) ?? false;
+    if (!confirmed || await _pinService.unlock(pinController.text) == null) {
+      if (mounted) setState(() => _message = 'Restauración cancelada: PIN incorrecto o no configurado.');
+      return;
+    }
+    try {
+      final root = await _portableStorage.root();
+      final emergencyDirectory = Directory(p.join(root.path, 'backups', 'emergency-before-restore'));
+      await emergencyDirectory.create(recursive: true);
+      await widget.database.close();
+      await _backup.createBackup(databasePath: widget.databasePath, destinationDirectory: emergencyDirectory.path, keepLatest: 3);
+      await _backup.restoreBackup(backupPath: backupPath, databasePath: widget.databasePath);
+      if (mounted) {
+        await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Copia restaurada'), content: const Text('La copia ha superado la verificación y la base actual se ha conservado en backups/emergency-before-restore. Debes volver a iniciar sesión.'), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Continuar'))]));
+        if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+      }
+    } catch (error) {
+      if (mounted) {
+        await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Restauración no completada'), content: Text('La conexión se ha cerrado por seguridad. $error'), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Volver al acceso'))]));
+        if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+      }
     }
   }
 
