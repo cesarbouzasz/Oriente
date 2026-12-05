@@ -12,7 +12,9 @@ class IcsCalendarService {
   List<int> exportEvents(List<OrientationAppointment> events) {
     final lines = <String>['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cercano Oriente//ES'];
     for (final event in events) {
-      lines.addAll(['BEGIN:VEVENT', 'UID:${event.id}', 'DTSTART:${_format(event.date)}', if (event.end != null) 'DTEND:${_format(event.end!)}', 'SUMMARY:${_escape(event.title)}', 'DESCRIPTION:${_escape(event.notes)}', 'END:VEVENT']);
+      final links = [if (event.studentName.isNotEmpty) 'Alumno: ${event.studentName}', if (event.professionalName.isNotEmpty) 'Profesional: ${event.professionalName}', if (event.centerName.isNotEmpty) 'Centro: ${event.centerName}', if (event.groupName.isNotEmpty) 'Grupo: ${event.groupName}', if (event.resource.isNotEmpty) 'Recurso: ${event.resource}'];
+      final description = [if (event.notes.isNotEmpty) event.notes, ...links].join('\n');
+      lines.addAll(['BEGIN:VEVENT', 'UID:${event.id}', 'DTSTART:${_format(event.date)}', if (event.end != null) 'DTEND:${_format(event.end!)}', 'SUMMARY:${_escape(event.title)}', 'DESCRIPTION:${_escape(description)}', 'END:VEVENT']);
     }
     lines.add('END:VCALENDAR');
     return utf8.encode(lines.join('\r\n'));

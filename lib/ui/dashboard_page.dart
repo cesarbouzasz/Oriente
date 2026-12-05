@@ -384,8 +384,8 @@ class _OverviewPageState extends State<_OverviewPage> {
   Future<void> _exportCsv() async {
     String csv(Object? value) => '"${'${value ?? ''}'.replaceAll('"', '""').replaceAll('\r\n', '\n').replaceAll('\r', '\n')}"';
     final rows = <List<Object?>>[
-      ['id', 'titulo', 'inicio', 'fin', 'estado', 'recurso', 'recurrencia', 'recordatorio_minutos', 'notas'],
-      ..._appointments.map((event) => [event.id, event.title, event.date.toIso8601String(), event.end?.toIso8601String() ?? '', event.status, event.resource, event.recurrence, event.reminderMinutes, event.notes]),
+      ['id', 'titulo', 'inicio', 'fin', 'estado', 'alumno_id', 'alumno', 'profesional_id', 'profesional', 'centro_id', 'centro', 'grupo_id', 'grupo', 'recurso', 'recurrencia', 'recordatorio_minutos', 'notas'],
+      ..._appointments.map((event) => [event.id, event.title, event.date.toIso8601String(), event.end?.toIso8601String() ?? '', event.status, event.studentId ?? '', event.studentName, event.professionalId ?? '', event.professionalName, event.centerId ?? '', event.centerName, event.groupId ?? '', event.groupName, event.resource, event.recurrence, event.reminderMinutes, event.notes]),
     ];
     final bytes = Uint8List.fromList(utf8.encode(rows.map((row) => row.map(csv).join(';')).join('\r\n')));
     await FilePicker.saveFile(fileName: 'agenda_cercano_oriente.csv', bytes: bytes);
