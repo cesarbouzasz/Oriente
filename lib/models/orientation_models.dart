@@ -123,7 +123,7 @@ class OrientationGroup {
 }
 
 class AppPreferences {
-  const AppPreferences({this.navigation = 'grid', this.calendar = 'week', this.notes = 'paper', this.seedColor = 0xff087e8b, this.backgroundColor = 0xfff7fbff, this.textColor = 0xff123047, this.fontFamily = 'System', this.fontScale = 1, this.community = 'Andalucía', this.language = 'spanish', this.lockEnabled = true, this.lockMinutes = 10, this.lockOnBackground = true});
+  const AppPreferences({this.navigation = 'grid', this.calendar = 'week', this.notes = 'paper', this.seedColor = 0xff087e8b, this.backgroundColor = 0xfff7fbff, this.textColor = 0xff123047, this.fontFamily = 'System', this.fontScale = 1, this.community = 'Andalucía', this.language = 'spanish', this.lockEnabled = true, this.lockMinutes = 10, this.lockOnBackground = true, this.backupBeforeLogout = true, this.scheduledBackups = false, this.backupFrequency = 'daily', this.backupKeepLatest = 10});
   final String navigation;
   final String calendar;
   final String notes;
@@ -137,8 +137,12 @@ class AppPreferences {
   final bool lockEnabled;
   final int lockMinutes;
   final bool lockOnBackground;
+  final bool backupBeforeLogout;
+  final bool scheduledBackups;
+  final String backupFrequency;
+  final int backupKeepLatest;
 
-  AppPreferences copyWith({String? navigation, String? calendar, String? notes, int? seedColor, int? backgroundColor, int? textColor, String? fontFamily, double? fontScale, String? community, String? language, bool? lockEnabled, int? lockMinutes, bool? lockOnBackground}) => AppPreferences(navigation: navigation ?? this.navigation, calendar: calendar ?? this.calendar, notes: notes ?? this.notes, seedColor: seedColor ?? this.seedColor, backgroundColor: backgroundColor ?? this.backgroundColor, textColor: textColor ?? this.textColor, fontFamily: fontFamily ?? this.fontFamily, fontScale: fontScale ?? this.fontScale, community: community ?? this.community, language: language ?? this.language, lockEnabled: lockEnabled ?? this.lockEnabled, lockMinutes: lockMinutes ?? this.lockMinutes, lockOnBackground: lockOnBackground ?? this.lockOnBackground);
+  AppPreferences copyWith({String? navigation, String? calendar, String? notes, int? seedColor, int? backgroundColor, int? textColor, String? fontFamily, double? fontScale, String? community, String? language, bool? lockEnabled, int? lockMinutes, bool? lockOnBackground, bool? backupBeforeLogout, bool? scheduledBackups, String? backupFrequency, int? backupKeepLatest}) => AppPreferences(navigation: navigation ?? this.navigation, calendar: calendar ?? this.calendar, notes: notes ?? this.notes, seedColor: seedColor ?? this.seedColor, backgroundColor: backgroundColor ?? this.backgroundColor, textColor: textColor ?? this.textColor, fontFamily: fontFamily ?? this.fontFamily, fontScale: fontScale ?? this.fontScale, community: community ?? this.community, language: language ?? this.language, lockEnabled: lockEnabled ?? this.lockEnabled, lockMinutes: lockMinutes ?? this.lockMinutes, lockOnBackground: lockOnBackground ?? this.lockOnBackground, backupBeforeLogout: backupBeforeLogout ?? this.backupBeforeLogout, scheduledBackups: scheduledBackups ?? this.scheduledBackups, backupFrequency: backupFrequency ?? this.backupFrequency, backupKeepLatest: backupKeepLatest ?? this.backupKeepLatest);
 }
 
 class OfficialTemplateRecord {

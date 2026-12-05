@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:path/path.dart' as p;
 import 'dart:async';
 
 import '../db/encrypted_database.dart';
@@ -13,6 +16,8 @@ import '../core/app_languages.dart';
 import '../models/orientation_models.dart';
 import '../services/ics_calendar_service.dart';
 import '../services/local_reminder_service.dart';
+import '../services/backup_service.dart';
+import '../services/portable_storage_service.dart';
 import 'agenda_toolbar.dart';
 import 'records_pages.dart';
 import 'settings_page.dart';
@@ -59,6 +64,9 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
   AppPreferences _preferences = const AppPreferences();
   AppLanguage _language = AppLanguage.spanish;
   Timer? _lockTimer;
+  Timer? _backupTimer;
+  final _backupService = BackupService();
+  final _portableStorage = PortableStorageService();
   bool _locking = false;
 
   @override
@@ -69,11 +77,13 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
     _language = AppLanguages.fromCode(_preferences.language);
     _preferencesRepository.logAudit(eventType: 'dashboard_opened', entityType: 'session');
     _resetLockTimer();
+    _scheduleBackups();
   }
 
   @override
   void dispose() {
     _lockTimer?.cancel();
+    _backupTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -96,8 +106,37 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
     _lockTimer = Timer(Duration(minutes: _preferences.lockMinutes), _lock);
   }
 
+  void _scheduleBackups() {
+    _backupTimer?.cancel();
+    if (!_preferences.scheduledBackups) return;
+    final duration = {'hourly': const Duration(hours: 1), 'weekly': const Duration(days: 7)}[_preferences.backupFrequency] ?? const Duration(days: 1);
+    _backupTimer = Timer.periodic(duration, (_) => _createPortableBackup(silent: true));
+  }
+
+  Future<bool> _createPortableBackup({bool silent = false}) async {
+    try {
+      final root = await _portableStorage.root();
+      final directory = Directory(p.join(root.path, 'backups'));
+      await directory.create(recursive: true);
+      final backup = await _backupService.createBackup(databasePath: widget.databasePath, destinationDirectory: directory.path, keepLatest: _preferences.backupKeepLatest);
+      final bytes = await backup.readAsBytes();
+      _preferencesRepository.recordBackup(path: backup.path, sha256: sha256.convert(bytes).toString(), sizeBytes: bytes.length);
+      _preferencesRepository.logAudit(eventType: 'scheduled_backup_created', entityType: 'database', details: backup.path);
+      if (!silent && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Backup cifrado creado y verificado.')));
+      return true;
+    } catch (error) {
+      if (!silent && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo crear el backup: $error')));
+      return false;
+    }
+  }
+
   Future<void> _lock() async {
     if (_locking || !mounted) return;
+    if (_preferences.backupBeforeLogout) {
+      final choice = await showDialog<String>(context: context, builder: (context) => AlertDialog(title: const Text('Cerrar sesión'), content: const Text('¿Quieres crear un backup cifrado antes de cerrar la sesión?'), actions: [TextButton(onPressed: () => Navigator.pop(context, 'cancel'), child: const Text('Cancelar')), TextButton(onPressed: () => Navigator.pop(context, 'without'), child: const Text('Cerrar sin backup')), FilledButton(onPressed: () => Navigator.pop(context, 'backup'), child: const Text('Crear backup y cerrar'))])) ?? 'cancel';
+      if (choice == 'cancel') return;
+      if (choice == 'backup' && !await _createPortableBackup()) return;
+    }
     _locking = true;
     _lockTimer?.cancel();
     _preferencesRepository.logAudit(eventType: 'session_locked', entityType: 'session', details: 'Bloqueo automático o cambio de aplicación');
@@ -106,7 +145,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
   }
 
-  void _applyPreferences(AppPreferences value) { setState(() { _preferences = value; _language = AppLanguages.fromCode(value.language); }); _resetLockTimer(); }
+  void _applyPreferences(AppPreferences value) { setState(() { _preferences = value; _language = AppLanguages.fromCode(value.language); }); _resetLockTimer(); _scheduleBackups(); }
 
   @override
   Widget build(BuildContext context) {
