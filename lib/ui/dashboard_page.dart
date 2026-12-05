@@ -21,6 +21,30 @@ import 'login_page.dart';
 import 'student_case_page.dart';
 import 'local_document_viewer_page.dart';
 
+List<List<String>> _parseSemicolonCsv(String text) {
+  final result = <List<String>>[];
+  var row = <String>[];
+  var field = StringBuffer();
+  var quoted = false;
+  for (var i = 0; i < text.length; i++) {
+    final char = text[i];
+    if (char == '"') {
+      if (quoted && i + 1 < text.length && text[i + 1] == '"') { field.write('"'); i++; } else { quoted = !quoted; }
+    } else if (!quoted && char == ';') {
+      row.add(field.toString()); field = StringBuffer();
+    } else if (!quoted && (char == '\n' || char == '\r')) {
+      if (char == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      row.add(field.toString()); field = StringBuffer();
+      if (row.any((item) => item.isNotEmpty)) result.add(row);
+      row = <String>[];
+    } else {
+      field.write(char);
+    }
+  }
+  if (field.length > 0 || row.isNotEmpty) { row.add(field.toString()); result.add(row); }
+  return result;
+}
+
 class DashboardPage extends StatefulWidget {
   const DashboardPage({required this.database, required this.databasePath, super.key});
   final EncryptedDatabase database;
@@ -392,6 +416,38 @@ class _OverviewPageState extends State<_OverviewPage> {
     _repository.logAudit(eventType: 'calendar_exported', entityType: 'agenda', details: 'CSV · eventos exportados: ${_appointments.length}');
   }
 
+  Future<void> _importCsv() async {
+    final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['csv']);
+    if (file == null) return;
+    final rows = _parseSemicolonCsv(utf8.decode(await file.readAsBytes()));
+    if (rows.length < 2 || rows.first.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El CSV no contiene una cabecera y al menos una cita.')));
+      return;
+    }
+    final headers = rows.first.map((value) => value.trim().toLowerCase()).toList();
+    String value(List<String> row, String name) { final index = headers.indexOf(name); return index >= 0 && index < row.length ? row[index].trim() : ''; }
+    final pending = <OrientationAppointment>[];
+    for (final row in rows.skip(1)) {
+      final title = value(row, 'titulo');
+      final date = DateTime.tryParse(value(row, 'inicio'))?.toLocal();
+      if (title.isEmpty || date == null) continue;
+      final endValue = value(row, 'fin');
+      pending.add(OrientationAppointment(id: 'csv-${pending.length}', title: title, date: date, end: endValue.isEmpty ? null : DateTime.tryParse(endValue)?.toLocal(), studentId: _resolveStudent(value(row, 'alumno_id').isNotEmpty ? value(row, 'alumno_id') : value(row, 'alumno')), professionalId: _resolveProfessional(value(row, 'profesional_id').isNotEmpty ? value(row, 'profesional_id') : value(row, 'profesional')), centerId: _resolveCenter(value(row, 'centro_id').isNotEmpty ? value(row, 'centro_id') : value(row, 'centro')), groupId: _resolveGroup(value(row, 'grupo_id').isNotEmpty ? value(row, 'grupo_id') : value(row, 'grupo')), resource: value(row, 'recurso'), status: value(row, 'estado').isEmpty ? 'pending' : value(row, 'estado'), recurrence: value(row, 'recurrencia'), reminderMinutes: int.tryParse(value(row, 'recordatorio_minutos')) ?? 60, notes: value(row, 'notas')));
+    }
+    final duplicates = pending.where((event) => _appointments.any((existing) => existing.title.toLowerCase() == event.title.toLowerCase() && existing.date.difference(event.date).inMinutes.abs() <= 5)).toList();
+    if (!mounted) return;
+    final proceed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Revisar importación CSV'), content: Text('${pending.length} cita(s) válidas. ${duplicates.length} parecen duplicadas. ¿Guardar las nuevas y omitir las duplicadas?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))])) == true;
+    if (!proceed) return;
+    var saved = 0;
+    for (final event in pending) {
+      if (duplicates.contains(event)) continue;
+      _repository.createAppointment(title: event.title, date: event.date, end: event.end, studentId: event.studentId, professionalId: event.professionalId, centerId: event.centerId, groupId: event.groupId, resource: event.resource, status: event.status, recurrence: event.recurrence, reminderMinutes: event.reminderMinutes, notes: event.notes);
+      saved++;
+    }
+    _repository.logAudit(eventType: 'calendar_csv_imported', entityType: 'agenda', details: 'Guardadas: $saved; duplicadas: ${duplicates.length}');
+    _reload();
+  }
+
   Future<void> _importIcs() async {
     final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['ics']);
     if (file == null) return;
@@ -417,7 +473,7 @@ class _OverviewPageState extends State<_OverviewPage> {
     return ListView(padding: const EdgeInsets.all(24), children: [
       agenda,
       const SizedBox(height: 16),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, student: _studentFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onStudent: (value) { _studentFilter = value; _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onExportCsv: _exportCsv, onImport: _importIcs), const SizedBox(height: 12), if (!wide) notes]);
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Atención Directa', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 4), const Text('Citas, seguimiento y recordatorios del orientador.'), const SizedBox(height: 20), Wrap(spacing: 12, runSpacing: 12, children: [_ActionCard(icon: Icons.person_search, title: 'Nueva atención', onTap: () {}), _ActionCard(icon: Icons.event_available, title: 'Nueva cita', onTap: _newAppointment), _ActionCard(icon: Icons.school, title: 'Gestionar centros', onTap: widget.onOpenCenters)])])), if (wide) const SizedBox(width: 24), if (wide) SizedBox(width: 330, child: notes)]), const SizedBox(height: 16), AgendaToolbar(status: _statusFilter, student: _studentFilter, professional: _professionalFilter, center: _centerFilter, group: _groupFilter, resource: _resourceFilter, onStatus: (value) { setState(() => _statusFilter = value); _reload(); }, onStudent: (value) { _studentFilter = value; _reload(); }, onProfessional: (value) { _professionalFilter = value; _reload(); }, onCenter: (value) { _centerFilter = value; _reload(); }, onGroup: (value) { _groupFilter = value; _reload(); }, onResource: (value) { _resourceFilter = value; _reload(); }, onExport: _exportIcs, onExportCsv: _exportCsv, onImport: _importIcs, onImportCsv: _importCsv), const SizedBox(height: 12), if (!wide) notes]);
   });
 
   Widget _buildAgenda() {

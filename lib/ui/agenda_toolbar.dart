@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AgendaToolbar extends StatelessWidget {
-  const AgendaToolbar({super.key, this.status, required this.student, required this.professional, required this.center, required this.group, required this.resource, required this.onStatus, required this.onStudent, required this.onProfessional, required this.onCenter, required this.onGroup, required this.onResource, required this.onExport, required this.onExportCsv, required this.onImport});
+  const AgendaToolbar({super.key, this.status, required this.student, required this.professional, required this.center, required this.group, required this.resource, required this.onStatus, required this.onStudent, required this.onProfessional, required this.onCenter, required this.onGroup, required this.onResource, required this.onExport, required this.onExportCsv, required this.onImport, required this.onImportCsv});
   final String? status;
   final String student;
   final String professional;
@@ -17,6 +17,7 @@ class AgendaToolbar extends StatelessWidget {
   final VoidCallback onExport;
   final VoidCallback onExportCsv;
   final VoidCallback onImport;
+  final VoidCallback onImportCsv;
 
   void _clear() {
     onStatus(null);
@@ -59,6 +60,7 @@ class AgendaToolbar extends StatelessWidget {
             OutlinedButton.icon(onPressed: onExport, icon: const Icon(Icons.download), label: const Text('Exportar ICS')),
             OutlinedButton.icon(onPressed: onExportCsv, icon: const Icon(Icons.table_view), label: const Text('Exportar CSV')),
             OutlinedButton.icon(onPressed: onImport, icon: const Icon(Icons.upload), label: const Text('Importar ICS')),
+            OutlinedButton.icon(onPressed: onImportCsv, icon: const Icon(Icons.file_upload_outlined), label: const Text('Importar CSV')),
           ],
         ),
       ),
