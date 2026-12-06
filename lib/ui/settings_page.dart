@@ -171,11 +171,14 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _restoreFromPath(String backupPath) async {
     final pinController = TextEditingController();
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Restaurar backup seleccionado'), content: Column(mainAxisSize: MainAxisSize.min, children: [Text('Se restaurará ${p.basename(backupPath)}.'), const SizedBox(height: 12), const Text('Antes se creará una copia de emergencia de la base actual.'), const SizedBox(height: 12), TextField(controller: pinController, obscureText: true, keyboardType: TextInputType.number, maxLength: 5, decoration: const InputDecoration(labelText: 'PIN de 5 dígitos'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar'))])) ?? false;
-    if (!confirmed || await _pinService.unlock(pinController.text) == null) {
+    final authorized = confirmed ? await _pinService.unlock(pinController.text) : null;
+    pinController.dispose();
+    if (!confirmed || authorized == null) {
       if (mounted) setState(() => _message = 'Restauración cancelada: PIN incorrecto o no configurado.');
       return;
     }
     try {
+      _repository.logAudit(eventType: 'backup_restore_started', entityType: 'database', details: p.basename(backupPath));
       final root = await _portableStorage.root();
       final emergencyDirectory = Directory(p.join(root.path, 'backups', 'emergency-before-restore'));
       await emergencyDirectory.create(recursive: true);
@@ -199,7 +202,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (backup == null || !mounted) return;
     final pinController = TextEditingController();
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Restaurar copia'), content: Column(mainAxisSize: MainAxisSize.min, children: [const Text('Introduce el PIN local para autorizar la restauración.'), const SizedBox(height: 12), TextField(controller: pinController, obscureText: true, keyboardType: TextInputType.number, maxLength: 5, decoration: const InputDecoration(labelText: 'PIN de 5 dígitos'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar'))])) ?? false;
-    if (!confirmed || await _pinService.unlock(pinController.text) == null) {
+    final authorized = confirmed ? await _pinService.unlock(pinController.text) : null;
+    pinController.dispose();
+    if (!confirmed || authorized == null) {
       if (mounted) setState(() => _message = 'Restauración cancelada: PIN incorrecto o no configurado.');
       return;
     }
