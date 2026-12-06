@@ -58,6 +58,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String _backupFrequency = 'daily';
   int _backupKeepLatest = 10;
   bool _checkingBackups = false;
+  String? _lastBackupSummary;
   final _centerName = TextEditingController();
   final _centerCode = TextEditingController();
   final _address = TextEditingController();
@@ -97,6 +98,15 @@ class _SettingsPageState extends State<SettingsPage> {
     _logoPath.text = identity.logoPath;
     _sealPath.text = identity.sealPath;
     _signaturePath.text = identity.signaturePath;
+    try {
+      final records = _repository.backupRecords(limit: 1);
+      if (records.isNotEmpty) {
+        final record = records.first;
+        _lastBackupSummary = '${record['created_at'] ?? ''} · ${record['verified'] == 1 ? 'Verificado' : 'Pendiente de verificar'}';
+      }
+    } catch (_) {
+      _lastBackupSummary = null;
+    }
   }
 
   @override
@@ -113,7 +123,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final bytes = await backup.readAsBytes();
       _repository.recordBackup(path: backup.path, sha256: sha256.convert(bytes).toString(), sizeBytes: bytes.length);
       _repository.logAudit(eventType: 'backup_created', entityType: 'database', details: backup.path);
-      if (mounted) setState(() => _message = 'Copia cifrada verificada y registrada.');
+      if (mounted) setState(() { _message = 'Copia cifrada verificada y registrada.'; _lastBackupSummary = '${DateTime.now().toLocal()} · Verificado'; });
     } catch (error) {
       if (mounted) setState(() => _message = 'No se pudo crear el backup: $error');
     }
@@ -128,7 +138,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final bytes = await backup.readAsBytes();
       _repository.recordBackup(path: backup.path, sha256: sha256.convert(bytes).toString(), sizeBytes: bytes.length);
       _repository.logAudit(eventType: 'portable_backup_created', entityType: 'database', details: backup.path);
-      if (mounted) setState(() => _message = 'Backup portable creado, verificado y rotado en CercanoOrienteData/backups.');
+      if (mounted) setState(() { _message = 'Backup portable creado, verificado y rotado en CercanoOrienteData/backups.'; _lastBackupSummary = '${DateTime.now().toLocal()} · Verificado'; });
     } catch (error) {
       if (mounted) setState(() => _message = 'No se pudo crear el backup portable: $error');
     }
@@ -150,6 +160,21 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => _message = 'No se pudieron verificar los backups: $error');
     } finally {
       if (mounted) setState(() => _checkingBackups = false);
+    }
+  }
+
+  Future<void> _makeEmergencyBackup() async {
+    try {
+      final root = await _portableStorage.root();
+      final directory = Directory(p.join(root.path, 'backups', 'manual-emergency'));
+      await directory.create(recursive: true);
+      final backup = await _backup.createBackup(databasePath: widget.databasePath, destinationDirectory: directory.path, keepLatest: 5);
+      final bytes = await backup.readAsBytes();
+      _repository.recordBackup(path: backup.path, sha256: sha256.convert(bytes).toString(), sizeBytes: bytes.length);
+      _repository.logAudit(eventType: 'emergency_backup_created', entityType: 'database', details: backup.path);
+      if (mounted) setState(() { _message = 'Copia de emergencia creada y verificada.'; _lastBackupSummary = '${DateTime.now().toLocal()} · Emergencia verificada'; });
+    } catch (error) {
+      if (mounted) setState(() => _message = 'No se pudo crear la copia de emergencia: $error');
     }
   }
 
@@ -263,7 +288,7 @@ class _SettingsPageState extends State<SettingsPage> {
     const SizedBox(height: 18),
     _SectionCard(title: 'Apariencia y accesibilidad', subtitle: 'Personaliza colores, tipografía y tamaño sin descargar fuentes ni enviar datos.', child: Column(children: [DropdownButtonFormField<Color>(value: _backgroundColor, decoration: const InputDecoration(labelText: 'Color de fondo'), items: const [DropdownMenuItem(value: Color(0xfff7fbff), child: Text('Celeste muy claro')), DropdownMenuItem(value: Color(0xffffffff), child: Text('Blanco')), DropdownMenuItem(value: Color(0xfffff8ed), child: Text('Marfil')), DropdownMenuItem(value: Color(0xffeef7f2), child: Text('Verde suave'))], onChanged: (value) { if (value != null) setState(() => _backgroundColor = value); }), DropdownButtonFormField<Color>(value: _textColor, decoration: const InputDecoration(labelText: 'Color del texto'), items: const [DropdownMenuItem(value: Color(0xff123047), child: Text('Azul profundo')), DropdownMenuItem(value: Color(0xff202124), child: Text('Negro suave')), DropdownMenuItem(value: Color(0xff4a235a), child: Text('Ciruela')), DropdownMenuItem(value: Color(0xff174d36), child: Text('Verde oscuro'))], onChanged: (value) { if (value != null) setState(() => _textColor = value); }), DropdownButtonFormField<String>(value: _fontFamily, decoration: const InputDecoration(labelText: 'Tipo de letra'), items: const [DropdownMenuItem(value: 'System', child: Text('Sistema')), DropdownMenuItem(value: 'Sans', child: Text('Sans')), DropdownMenuItem(value: 'Serif', child: Text('Serif')), DropdownMenuItem(value: 'Monospace', child: Text('Monospace'))], onChanged: (value) { if (value != null) setState(() => _fontFamily = value); }), Row(children: [const Text('Tamaño del texto'), Expanded(child: Slider(value: _fontScale, min: .85, max: 1.25, divisions: 4, label: '${(_fontScale * 100).round()}%', onChanged: (value) => setState(() => _fontScale = value)))]), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloqueo automático por inactividad'), subtitle: const Text('Cierra la sesión y la base cifrada al agotarse el tiempo'), value: _lockEnabled, onChanged: (value) => setState(() => _lockEnabled = value)), if (_lockEnabled) DropdownButtonFormField<int>(value: _lockMinutes, decoration: const InputDecoration(labelText: 'Tiempo sin actividad'), items: const [DropdownMenuItem(value: 1, child: Text('1 minuto')), DropdownMenuItem(value: 5, child: Text('5 minutos')), DropdownMenuItem(value: 10, child: Text('10 minutos')), DropdownMenuItem(value: 15, child: Text('15 minutos')), DropdownMenuItem(value: 30, child: Text('30 minutos')), DropdownMenuItem(value: 60, child: Text('1 hora'))], onChanged: (value) { if (value != null) setState(() => _lockMinutes = value); }), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bloquear al cambiar de ventana'), subtitle: const Text('También bloquea al minimizar o dejar la aplicación en segundo plano'), value: _lockOnBackground, onChanged: _lockEnabled ? (value) => setState(() => _lockOnBackground = value) : null)])),
     const SizedBox(height: 18),
-    _SectionCard(title: 'Base de datos y copias de seguridad', subtitle: 'La base permanece cifrada y local', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock), title: const Text('Base SQLCipher'), subtitle: Text(widget.databasePath, maxLines: 2, overflow: TextOverflow.ellipsis)), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Preguntar y crear backup antes de cerrar sesión'), subtitle: const Text('Guarda una copia portable verificada antes del bloqueo manual o automático.'), value: _backupBeforeLogout, onChanged: (value) => setState(() => _backupBeforeLogout = value)), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Backups programados'), subtitle: const Text('Se ejecutan mientras la aplicación permanece abierta.'), value: _scheduledBackups, onChanged: (value) => setState(() => _scheduledBackups = value)), if (_scheduledBackups) Row(children: [Expanded(child: DropdownButtonFormField<String>(value: _backupFrequency, decoration: const InputDecoration(labelText: 'Frecuencia'), items: const [DropdownMenuItem(value: 'hourly', child: Text('Cada hora')), DropdownMenuItem(value: 'daily', child: Text('Diario')), DropdownMenuItem(value: 'weekly', child: Text('Semanal'))], onChanged: (value) { if (value != null) setState(() => _backupFrequency = value); })), const SizedBox(width: 12), Expanded(child: DropdownButtonFormField<int>(value: _backupKeepLatest, decoration: const InputDecoration(labelText: 'Copias a conservar'), items: [for (var count = 3; count <= 20; count += 1) DropdownMenuItem(value: count, child: Text('$count copias'))], onChanged: (value) { if (value != null) setState(() => _backupKeepLatest = value); }))]), const SizedBox(height: 8), Wrap(spacing: 8, runSpacing: 8, children: [FilledButton.icon(onPressed: _makePortableBackup, icon: const Icon(Icons.usb), label: const Text('Backup portable')), OutlinedButton.icon(onPressed: _makeBackup, icon: const Icon(Icons.backup), label: const Text('Elegir carpeta')), OutlinedButton.icon(onPressed: _verifyPortableBackups, icon: _checkingBackups ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.verified_user_outlined), label: const Text('Verificar copias')), OutlinedButton.icon(onPressed: _showBackupHistory, icon: const Icon(Icons.list_alt), label: const Text('Historial')), OutlinedButton.icon(onPressed: _restore, icon: const Icon(Icons.restore), label: const Text('Restaurar backup')), OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AuditPage(database: widget.database))), icon: const Icon(Icons.history), label: const Text('Auditoría local'))])])),
+    _SectionCard(title: 'Base de datos y copias de seguridad', subtitle: 'La base permanece cifrada y local', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock), title: const Text('Base SQLCipher'), subtitle: Text(widget.databasePath, maxLines: 2, overflow: TextOverflow.ellipsis)), if (_lastBackupSummary != null) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule), title: const Text('Último backup registrado'), subtitle: Text(_lastBackupSummary!)), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Preguntar y crear backup antes de cerrar sesión'), subtitle: const Text('Guarda una copia portable verificada antes del bloqueo manual o automático.'), value: _backupBeforeLogout, onChanged: (value) => setState(() => _backupBeforeLogout = value)), SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Backups programados'), subtitle: const Text('Se ejecutan mientras la aplicación permanece abierta.'), value: _scheduledBackups, onChanged: (value) => setState(() => _scheduledBackups = value)), if (_scheduledBackups) Row(children: [Expanded(child: DropdownButtonFormField<String>(value: _backupFrequency, decoration: const InputDecoration(labelText: 'Frecuencia'), items: const [DropdownMenuItem(value: 'hourly', child: Text('Cada hora')), DropdownMenuItem(value: 'daily', child: Text('Diario')), DropdownMenuItem(value: 'weekly', child: Text('Semanal'))], onChanged: (value) { if (value != null) setState(() => _backupFrequency = value); })), const SizedBox(width: 12), Expanded(child: DropdownButtonFormField<int>(value: _backupKeepLatest, decoration: const InputDecoration(labelText: 'Copias a conservar'), items: [for (var count = 3; count <= 20; count += 1) DropdownMenuItem(value: count, child: Text('$count copias'))], onChanged: (value) { if (value != null) setState(() => _backupKeepLatest = value); }))]), const SizedBox(height: 8), Wrap(spacing: 8, runSpacing: 8, children: [FilledButton.icon(onPressed: _makePortableBackup, icon: const Icon(Icons.usb), label: const Text('Backup portable')), OutlinedButton.icon(onPressed: _makeBackup, icon: const Icon(Icons.backup), label: const Text('Elegir carpeta')), OutlinedButton.icon(onPressed: _verifyPortableBackups, icon: _checkingBackups ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.verified_user_outlined), label: const Text('Verificar copias')), OutlinedButton.icon(onPressed: _showBackupHistory, icon: const Icon(Icons.list_alt), label: const Text('Historial')), OutlinedButton.icon(onPressed: _makeEmergencyBackup, icon: const Icon(Icons.shield_outlined), label: const Text('Backup de emergencia')), OutlinedButton.icon(onPressed: _restore, icon: const Icon(Icons.restore), label: const Text('Restaurar backup')), OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AuditPage(database: widget.database))), icon: const Icon(Icons.history), label: const Text('Auditoría local'))])])),
     const SizedBox(height: 18),
     LocalLocationsSection(database: widget.database, databasePath: widget.databasePath),
     if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
