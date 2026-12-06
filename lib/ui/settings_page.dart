@@ -169,6 +169,10 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _restoreFromPath(String backupPath) async {
+    if (!await _backup.verifyBackup(backupPath)) {
+      if (mounted) setState(() => _message = 'Restauración cancelada: la copia no supera la verificación SHA-256.');
+      return;
+    }
     final pinController = TextEditingController();
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Restaurar backup seleccionado'), content: Column(mainAxisSize: MainAxisSize.min, children: [Text('Se restaurará ${p.basename(backupPath)}.'), const SizedBox(height: 12), const Text('Antes se creará una copia de emergencia de la base actual.'), const SizedBox(height: 12), TextField(controller: pinController, obscureText: true, keyboardType: TextInputType.number, maxLength: 5, decoration: const InputDecoration(labelText: 'PIN de 5 dígitos'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar'))])) ?? false;
     final authorized = confirmed ? await _pinService.unlock(pinController.text) : null;
@@ -200,27 +204,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _restore() async {
     final backup = await _files.chooseBackupFile();
     if (backup == null || !mounted) return;
-    final pinController = TextEditingController();
-    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Restaurar copia'), content: Column(mainAxisSize: MainAxisSize.min, children: [const Text('Introduce el PIN local para autorizar la restauración.'), const SizedBox(height: 12), TextField(controller: pinController, obscureText: true, keyboardType: TextInputType.number, maxLength: 5, decoration: const InputDecoration(labelText: 'PIN de 5 dígitos'))]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar'))])) ?? false;
-    final authorized = confirmed ? await _pinService.unlock(pinController.text) : null;
-    pinController.dispose();
-    if (!confirmed || authorized == null) {
-      if (mounted) setState(() => _message = 'Restauración cancelada: PIN incorrecto o no configurado.');
-      return;
-    }
-    try {
-      await widget.database.close();
-      await _backup.restoreBackup(backupPath: backup, databasePath: widget.databasePath);
-      if (mounted) {
-        await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Copia restaurada'), content: const Text('La base cifrada ha sido restaurada y verificada. Debes volver a iniciar sesión para abrirla de forma segura.'), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Continuar'))]));
-        if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
-      }
-    } catch (error) {
-      if (mounted) {
-        await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Restauración no completada'), content: Text('La conexión se ha cerrado por seguridad. $error'), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Volver al acceso'))]));
-        if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
-      }
-    }
+    await _restoreFromPath(backup);
   }
 
   void _saveConfiguration() {
